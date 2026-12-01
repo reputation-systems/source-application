@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { sourceTypes } from './types';
 import { network_id } from './envs';
 export const address = writable(null);
 export const network = writable(null);
@@ -8,7 +9,7 @@ export const balance = writable(null);
 export const compute_deep_level = writable(5);
 export const searchStore = writable(null);
 export const data_store = writable(null);
-export const types = writable(new Map());
+export const types = writable(sourceTypes());
 // Main store for holding fetched reputation proofs, keyed by token ID.
 export const proofs = writable(new Map());
 export const reputation_proof = writable(null);

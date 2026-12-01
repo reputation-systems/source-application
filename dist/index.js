@@ -6,7 +6,11 @@ export { fetchFileSourcesByHash, fetchInvalidFileSources, fetchUnavailableSource
 export { createProfileBox, addFileSource, updateFileSource, confirmSource, markInvalidSource, markUnavailableSource, trustProfile } from './ergo/sourceStore';
 export { groupByDownloadSource, groupByProfile, calculateProfileTrust, aggregateSourceScore, getPrimaryUrl, getAllUrls, serializeSourceEntry, deserializeSourceEntry } from './ergo/sourceObject';
 // ===== ENVIRONMENT CONSTANTS =====
-export { PROFILE_TYPE_NFT_ID, PROFILE_TOTAL_SUPPLY, FILE_SOURCE_TYPE_NFT_ID, INVALID_FILE_SOURCE_TYPE_NFT_ID, UNAVAILABLE_SOURCE_TYPE_NFT_ID, PROFILE_OPINION_TYPE_NFT_ID, } from './ergo/envs';
+export { PROFILE_TYPE_ID, PROFILE_TOTAL_SUPPLY, FILE_SOURCE_TYPE_ID, INVALID_FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, PROFILE_OPINION_TYPE_ID, } from './ergo/envs';
+// ===== OPINION TYPES (descriptors) =====
+export { SOURCE_TYPES, sourceTypes } from './ergo/types';
+// ===== CONTENT BY DIGEST =====
+export { createFileSourceContentStore } from './ergo/contentStore';
 // ===== SETTINGS STORES =====
 export { hashValidationEnabled } from './ergo/store';
 // ===== HASH UTILITIES =====

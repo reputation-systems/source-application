@@ -1,8 +1,17 @@
 import { deserializeSourceEntry } from './sourceObject';
 import { hexToUtf8 } from './utils';
-import { FILE_SOURCE_TYPE_NFT_ID, INVALID_FILE_SOURCE_TYPE_NFT_ID, UNAVAILABLE_SOURCE_TYPE_NFT_ID, PROFILE_OPINION_TYPE_NFT_ID } from './envs';
+import { FILE_SOURCE_TYPE_ID, INVALID_FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, PROFILE_OPINION_TYPE_ID } from './envs';
 import DOMPurify from "dompurify";
-import { getTimestampFromBlockId, searchBoxes } from 'reputation-system';
+import { getTimestampFromBlockId, searchBoxes, parseR6 } from 'reputation-system';
+/**
+ * A FILE_SOURCE box is not locked, and its R9 holds the source entry (mode inline).
+ * R6 is a pair of Booleans: (locked, id). A box of another shape is not a source that this
+ * application can read: in mode id, R9 is the digest of the entry, not the entry.
+ */
+function isUnlockedInline(box) {
+    const r6 = parseR6(box.additionalRegisters.R6?.serializedValue);
+    return r6 !== null && r6.locked === false && r6.id === false;
+}
 /**
  * Parse R9 content from a box into SourceEntry[].
  * Handles both new JSON format and legacy plain URL string.
@@ -29,14 +38,14 @@ function parseR9Content(box) {
  */
 export async function fetchFileSourcesByHash(fileHash, explorerUri) {
     console.log("Fetching file sources for hash:", fileHash);
-    const generator = searchBoxes(explorerUri, undefined, FILE_SOURCE_TYPE_NFT_ID, fileHash, undefined, undefined, undefined, undefined, undefined, undefined);
+    const generator = searchBoxes(explorerUri, undefined, FILE_SOURCE_TYPE_ID, fileHash, undefined, undefined, undefined, undefined, undefined, undefined);
     const boxes = await collectBoxes(generator);
     const sources = [];
     console.log(`Found ${boxes.length} boxes for file hash ${fileHash}`);
     for (const box of boxes) {
         if (!box.assets?.length)
             continue;
-        if (box.additionalRegisters.R6?.renderedValue !== "false")
+        if (!isUnlockedInline(box))
             continue;
         if (!box.additionalRegisters.R9?.renderedValue)
             continue;
@@ -65,7 +74,7 @@ export async function fetchFileSourcesByHash(fileHash, explorerUri) {
  */
 export async function fetchInvalidFileSources(sourceBoxId, explorerUri) {
     console.log("Fetching invalidations for source:", sourceBoxId);
-    const generator = searchBoxes(explorerUri, undefined, INVALID_FILE_SOURCE_TYPE_NFT_ID, sourceBoxId, undefined, undefined, undefined, undefined, undefined, undefined);
+    const generator = searchBoxes(explorerUri, undefined, INVALID_FILE_SOURCE_TYPE_ID, sourceBoxId, undefined, undefined, undefined, undefined, undefined, undefined);
     const boxes = await collectBoxes(generator);
     const invalidations = [];
     for (const box of boxes) {
@@ -88,7 +97,7 @@ export async function fetchInvalidFileSources(sourceBoxId, explorerUri) {
  */
 export async function fetchUnavailableSources(sourceUrl, explorerUri) {
     console.log("Fetching unavailabilities for URL:", sourceUrl);
-    const generator = searchBoxes(explorerUri, undefined, UNAVAILABLE_SOURCE_TYPE_NFT_ID, sourceUrl, undefined, undefined, undefined, undefined, undefined, undefined);
+    const generator = searchBoxes(explorerUri, undefined, UNAVAILABLE_SOURCE_TYPE_ID, sourceUrl, undefined, undefined, undefined, undefined, undefined, undefined);
     const boxes = await collectBoxes(generator);
     const unavailabilities = [];
     for (const box of boxes) {
@@ -112,13 +121,13 @@ export async function fetchUnavailableSources(sourceUrl, explorerUri) {
  */
 export async function fetchProfileOpinions(profileTokenId, explorerUri) {
     console.log("Fetching profile opinions for:", profileTokenId);
-    const generator = searchBoxes(explorerUri, undefined, PROFILE_OPINION_TYPE_NFT_ID, profileTokenId, undefined, undefined, undefined, undefined, undefined, undefined);
+    const generator = searchBoxes(explorerUri, undefined, PROFILE_OPINION_TYPE_ID, profileTokenId, undefined, undefined, undefined, undefined, undefined, undefined);
     const boxes = await collectBoxes(generator);
     const opinions = [];
     for (const box of boxes) {
         if (!box.assets?.length)
             continue;
-        if (box.additionalRegisters.R6?.renderedValue === "false")
+        if (parseR6(box.additionalRegisters.R6?.serializedValue)?.locked === false)
             continue;
         const opinion = {
             id: box.boxId,
@@ -139,13 +148,13 @@ export async function fetchProfileOpinions(profileTokenId, explorerUri) {
  */
 export async function fetchFileSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
     console.log("Fetching file sources for profile:", profileTokenId);
-    const generator = searchBoxes(explorerUri, profileTokenId, FILE_SOURCE_TYPE_NFT_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
+    const generator = searchBoxes(explorerUri, profileTokenId, FILE_SOURCE_TYPE_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
     const boxes = await collectBoxes(generator);
     const sources = [];
     for (const box of boxes) {
         if (!box.assets?.length)
             continue;
-        if (box.additionalRegisters.R6?.renderedValue !== "false")
+        if (!isUnlockedInline(box))
             continue;
         if (!box.additionalRegisters.R9?.renderedValue)
             continue;
@@ -182,7 +191,7 @@ export async function fetchFileSourcesByProfile(profileTokenId, limit = 50, expl
  */
 export async function fetchInvalidFileSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
     console.log("Fetching invalidations by profile:", profileTokenId);
-    const generator = searchBoxes(explorerUri, profileTokenId, INVALID_FILE_SOURCE_TYPE_NFT_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
+    const generator = searchBoxes(explorerUri, profileTokenId, INVALID_FILE_SOURCE_TYPE_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
     const boxes = await collectBoxes(generator);
     const invalidations = [];
     for (const box of boxes) {
@@ -204,7 +213,7 @@ export async function fetchInvalidFileSourcesByProfile(profileTokenId, limit = 5
  */
 export async function fetchUnavailableSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
     console.log("Fetching unavailabilities by profile:", profileTokenId);
-    const generator = searchBoxes(explorerUri, profileTokenId, UNAVAILABLE_SOURCE_TYPE_NFT_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
+    const generator = searchBoxes(explorerUri, profileTokenId, UNAVAILABLE_SOURCE_TYPE_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
     const boxes = await collectBoxes(generator);
     const unavailabilities = [];
     for (const box of boxes) {
@@ -226,7 +235,7 @@ export async function fetchUnavailableSourcesByProfile(profileTokenId, limit = 5
  */
 export async function fetchProfileOpinionsByAuthor(authorTokenId, explorerUri) {
     console.log("Fetching profile opinions by author:", authorTokenId);
-    const generator = searchBoxes(explorerUri, authorTokenId, PROFILE_OPINION_TYPE_NFT_ID, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
+    const generator = searchBoxes(explorerUri, authorTokenId, PROFILE_OPINION_TYPE_ID, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
     const boxes = await collectBoxes(generator);
     const opinions = [];
     for (const box of boxes) {

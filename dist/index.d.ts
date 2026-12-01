@@ -2,8 +2,11 @@ export { fetchFileSourcesByHash, fetchInvalidFileSources, fetchUnavailableSource
 export { createProfileBox, addFileSource, updateFileSource, confirmSource, markInvalidSource, markUnavailableSource, trustProfile } from './ergo/sourceStore';
 export type { SourceEntry, FileSource, InvalidFileSource, UnavailableSource, ProfileOpinion, TimelineEvent, FileSourceWithScore, DownloadSourceGroup, ProfileSourceGroup, SearchResult, ProfileData } from './ergo/sourceObject';
 export { groupByDownloadSource, groupByProfile, calculateProfileTrust, aggregateSourceScore, getPrimaryUrl, getAllUrls, serializeSourceEntry, deserializeSourceEntry } from './ergo/sourceObject';
-export type { ReputationProof, RPBox, TypeNFT, ApiBox } from './ergo/object';
-export { PROFILE_TYPE_NFT_ID, PROFILE_TOTAL_SUPPLY, FILE_SOURCE_TYPE_NFT_ID, INVALID_FILE_SOURCE_TYPE_NFT_ID, UNAVAILABLE_SOURCE_TYPE_NFT_ID, PROFILE_OPINION_TYPE_NFT_ID, } from './ergo/envs';
+export type { ReputationProof, RPBox, OpinionType, ApiBox } from './ergo/object';
+export { PROFILE_TYPE_ID, PROFILE_TOTAL_SUPPLY, FILE_SOURCE_TYPE_ID, INVALID_FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, PROFILE_OPINION_TYPE_ID, } from './ergo/envs';
+export { SOURCE_TYPES, sourceTypes } from './ergo/types';
+export { createFileSourceContentStore } from './ergo/contentStore';
+export type { FileSourceContentStoreOptions } from './ergo/contentStore';
 export { hashValidationEnabled } from './ergo/store';
 export { HASH_ALGORITHM_IDS, HASH_OPTIONS, SEARCH_HASH_ALGORITHMS, normalizeHashAlgorithmId } from './ergo/hashUtils';
 export { default as ProfileCard } from './components/ProfileCard.svelte';

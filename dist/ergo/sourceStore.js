@@ -1,9 +1,9 @@
 import { create_profile, create_opinion, update_opinion } from 'reputation-system';
 import { serializeSourceEntry } from './sourceObject';
-import { FILE_SOURCE_TYPE_NFT_ID, INVALID_FILE_SOURCE_TYPE_NFT_ID, UNAVAILABLE_SOURCE_TYPE_NFT_ID, PROFILE_OPINION_TYPE_NFT_ID, PROFILE_TOTAL_SUPPLY, PROFILE_TYPE_NFT_ID, } from './envs';
+import { FILE_SOURCE_TYPE_ID, INVALID_FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, PROFILE_OPINION_TYPE_ID, PROFILE_TOTAL_SUPPLY, PROFILE_TYPE_ID, } from './envs';
 /**
  * Gets the main profile box from a ReputationProof.
- * Returns the first box with PROFILE_TYPE_NFT_ID as its type.
+ * Returns the reserve box: the box whose object is the id of the proof token.
  */
 function getMainProfileBox(proof) {
     if (!proof)
@@ -15,7 +15,7 @@ function getMainProfileBox(proof) {
  * Creates a user profile box (same as forum).
  */
 export async function createProfileBox(explorerUri) {
-    const profileTxId = await create_profile(explorerUri, PROFILE_TOTAL_SUPPLY, PROFILE_TYPE_NFT_ID, { name: "Anon" });
+    const profileTxId = await create_profile(explorerUri, PROFILE_TOTAL_SUPPLY, PROFILE_TYPE_ID, { name: "Anon" });
     if (!profileTxId) {
         throw new Error("Fatal error: The profile creation transaction failed to send.");
     }
@@ -47,7 +47,7 @@ export async function addFileSource(fileHash, hashFunctionId, sourceEntry, proof
     const serializedContent = serializeSourceEntry(sourceEntry);
     const tx = await create_opinion(explorerUri, // explorerUri: Explorer API endpoint
     1, // token_amount: 1 token for the new file source box
-    FILE_SOURCE_TYPE_NFT_ID, // type_nft_id: Type NFT for FILE_SOURCE
+    FILE_SOURCE_TYPE_ID, // type_id: digest of the formal of file-source
     fileHash, // object_pointer: R5 - The raw file hash
     true, // polarization: R8 - Positive opinion
     serializedContent, // content: R9 - Serialized source entry
@@ -108,7 +108,7 @@ export async function markInvalidSource(sourceBoxId, proof, explorerUri) {
     if (!mainBox) {
         throw new Error("Profile box required but not available yet.");
     }
-    const tx = await create_opinion(explorerUri, 1, INVALID_FILE_SOURCE_TYPE_NFT_ID, sourceBoxId, false, null, false, mainBox);
+    const tx = await create_opinion(explorerUri, 1, INVALID_FILE_SOURCE_TYPE_ID, sourceBoxId, false, null, false, mainBox);
     if (!tx)
         throw new Error("Invalid source transaction failed.");
     console.log("Invalid source transaction sent, ID:", tx);
@@ -124,7 +124,7 @@ export async function markUnavailableSource(sourceUrl, proof, explorerUri) {
     if (!mainBox) {
         throw new Error("Profile box required but not available yet.");
     }
-    const tx = await create_opinion(explorerUri, 1, UNAVAILABLE_SOURCE_TYPE_NFT_ID, sourceUrl, false, null, false, mainBox);
+    const tx = await create_opinion(explorerUri, 1, UNAVAILABLE_SOURCE_TYPE_ID, sourceUrl, false, null, false, mainBox);
     if (!tx)
         throw new Error("Unavailable source transaction failed.");
     console.log("Unavailable source transaction sent, ID:", tx);
@@ -140,7 +140,7 @@ export async function trustProfile(profileTokenId, isTrusted, proof, explorerUri
     if (!opinionBox) {
         throw new Error("Profile box required but not available yet.");
     }
-    const tx = await create_opinion(explorerUri, 1, PROFILE_OPINION_TYPE_NFT_ID, profileTokenId, isTrusted, null, false, opinionBox);
+    const tx = await create_opinion(explorerUri, 1, PROFILE_OPINION_TYPE_ID, profileTokenId, isTrusted, null, false, opinionBox);
     if (!tx)
         throw new Error("Profile opinion transaction failed.");
     console.log("Profile opinion transaction sent, ID:", tx);
