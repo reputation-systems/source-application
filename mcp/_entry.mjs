@@ -37,15 +37,18 @@ export {
   aggregateSourceScore
 } from '../src/lib/ergo/sourceObject.ts';
 
-// Type NFT ids + supply — src/lib/ergo/envs.ts
+// Type ids (digests of the formals) + supply — src/lib/ergo/envs.ts
 export {
-  PROFILE_TYPE_NFT_ID,
+  PROFILE_TYPE_ID,
   PROFILE_TOTAL_SUPPLY,
-  FILE_SOURCE_TYPE_NFT_ID,
-  INVALID_FILE_SOURCE_TYPE_NFT_ID,
-  UNAVAILABLE_SOURCE_TYPE_NFT_ID,
-  PROFILE_OPINION_TYPE_NFT_ID
+  FILE_SOURCE_TYPE_ID,
+  INVALID_FILE_SOURCE_TYPE_ID,
+  UNAVAILABLE_SOURCE_TYPE_ID,
+  PROFILE_OPINION_TYPE_ID
 } from '../src/lib/ergo/envs.ts';
+
+// The opinion types of the source application (descriptors in src/lib/descriptors) — src/lib/ergo/types.ts
+export { SOURCE_TYPES, sourceTypes } from '../src/lib/ergo/types.ts';
 
 // Hash helpers — src/lib/ergo/hashUtils.ts
 export {

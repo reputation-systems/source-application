@@ -5,15 +5,15 @@
  * The browser store calls the reputation library through the Nautilus `ergo`
  * dApp connector; here every write goes through `create_*_with_signer` from
  * `reputation-system/node` with the env-configured Signer (see lib.mjs). Each
- * write maps to an opinion against the matching Type NFT:
+ * write maps to an opinion of the matching type (R4 = digest of its formal):
  *
- *   createProfileBox        → create_profile (PROFILE_TYPE_NFT_ID)
- *   addFileSource           → opinion(FILE_SOURCE_TYPE_NFT_ID, R5=fileHash,    R8=true,  R9=sourceEntry)
+ *   createProfileBox        → create_profile (PROFILE_TYPE_ID)
+ *   addFileSource           → opinion(FILE_SOURCE_TYPE_ID, R5=fileHash,    R8=true,  R9=sourceEntry)
  *   confirmSource           → addFileSource (a re-publish / confirming opinion)
- *   updateFileSource        → opinion(FILE_SOURCE_TYPE_NFT_ID, ...) — see note below
- *   markInvalidSource       → opinion(INVALID_FILE_SOURCE_TYPE_NFT_ID, R5=sourceBoxId, R8=false)
- *   markUnavailableSource   → opinion(UNAVAILABLE_SOURCE_TYPE_NFT_ID, R5=sourceUrl,    R8=false)
- *   trustProfile            → opinion(PROFILE_OPINION_TYPE_NFT_ID,    R5=profileTokenId, R8=isTrusted)
+ *   updateFileSource        → opinion(FILE_SOURCE_TYPE_ID, ...) — see note below
+ *   markInvalidSource       → opinion(INVALID_FILE_SOURCE_TYPE_ID, R5=sourceBoxId, R8=false)
+ *   markUnavailableSource   → opinion(UNAVAILABLE_SOURCE_TYPE_ID, R5=sourceUrl,    R8=false)
+ *   trustProfile            → opinion(PROFILE_OPINION_TYPE_ID,    R5=profileTokenId, R8=isTrusted)
  *
  * Every opinion spends from the author's PROFILE box, addressed by `mainBoxId`
  * and resolved on-chain via `fetchMainBox`. Results are normalized by
@@ -33,12 +33,12 @@ import {
 } from 'reputation-system/node';
 
 import {
-  PROFILE_TYPE_NFT_ID,
+  PROFILE_TYPE_ID,
   PROFILE_TOTAL_SUPPLY,
-  FILE_SOURCE_TYPE_NFT_ID,
-  INVALID_FILE_SOURCE_TYPE_NFT_ID,
-  UNAVAILABLE_SOURCE_TYPE_NFT_ID,
-  PROFILE_OPINION_TYPE_NFT_ID,
+  FILE_SOURCE_TYPE_ID,
+  INVALID_FILE_SOURCE_TYPE_ID,
+  UNAVAILABLE_SOURCE_TYPE_ID,
+  PROFILE_OPINION_TYPE_ID,
   serializeSourceEntry
 } from './core.mjs';
 
@@ -51,7 +51,7 @@ export async function createProfileBox(content = { name: 'Anon' }) {
     signer,
     EXPLORER_API,
     PROFILE_TOTAL_SUPPLY,
-    PROFILE_TYPE_NFT_ID,
+    PROFILE_TYPE_ID,
     content,
     0n
   );
@@ -66,7 +66,7 @@ export async function addFileSource(mainBoxId, fileHash, sourceEntry) {
     signer,
     EXPLORER_API,
     1,
-    FILE_SOURCE_TYPE_NFT_ID,
+    FILE_SOURCE_TYPE_ID,
     fileHash,
     true,
     serializeSourceEntry(sourceEntry),
@@ -89,7 +89,7 @@ export async function updateFileSource(mainBoxId, fileHash, sourceEntry) {
   return addFileSource(mainBoxId, fileHash, sourceEntry);
 }
 
-/** Mark a FILE_SOURCE box as invalid: opinion against INVALID_FILE_SOURCE_TYPE_NFT_ID, R5=sourceBoxId. */
+/** Mark a FILE_SOURCE box as invalid: opinion against INVALID_FILE_SOURCE_TYPE_ID, R5=sourceBoxId. */
 export async function markInvalidSource(mainBoxId, sourceBoxId) {
   const signer = makeSigner();
   const main_box = await fetchMainBox(mainBoxId);
@@ -97,7 +97,7 @@ export async function markInvalidSource(mainBoxId, sourceBoxId) {
     signer,
     EXPLORER_API,
     1,
-    INVALID_FILE_SOURCE_TYPE_NFT_ID,
+    INVALID_FILE_SOURCE_TYPE_ID,
     sourceBoxId,
     false,
     null,
@@ -107,7 +107,7 @@ export async function markInvalidSource(mainBoxId, sourceBoxId) {
   return describeResult(result);
 }
 
-/** Mark a URL unavailable: opinion against UNAVAILABLE_SOURCE_TYPE_NFT_ID, R5=sourceUrl. */
+/** Mark a URL unavailable: opinion against UNAVAILABLE_SOURCE_TYPE_ID, R5=sourceUrl. */
 export async function markUnavailableSource(mainBoxId, sourceUrl) {
   const signer = makeSigner();
   const main_box = await fetchMainBox(mainBoxId);
@@ -115,7 +115,7 @@ export async function markUnavailableSource(mainBoxId, sourceUrl) {
     signer,
     EXPLORER_API,
     1,
-    UNAVAILABLE_SOURCE_TYPE_NFT_ID,
+    UNAVAILABLE_SOURCE_TYPE_ID,
     sourceUrl,
     false,
     null,
@@ -125,7 +125,7 @@ export async function markUnavailableSource(mainBoxId, sourceUrl) {
   return describeResult(result);
 }
 
-/** Trust / distrust a profile: opinion against PROFILE_OPINION_TYPE_NFT_ID, R5=profileTokenId, R8=isTrusted. */
+/** Trust / distrust a profile: opinion against PROFILE_OPINION_TYPE_ID, R5=profileTokenId, R8=isTrusted. */
 export async function trustProfile(mainBoxId, profileTokenId, isTrusted) {
   const signer = makeSigner();
   const main_box = await fetchMainBox(mainBoxId);
@@ -133,7 +133,7 @@ export async function trustProfile(mainBoxId, profileTokenId, isTrusted) {
     signer,
     EXPLORER_API,
     1,
-    PROFILE_OPINION_TYPE_NFT_ID,
+    PROFILE_OPINION_TYPE_ID,
     profileTokenId,
     Boolean(isTrusted),
     null,

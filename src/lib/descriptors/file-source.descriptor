@@ -1,0 +1,29 @@
+tags: file-source, file source, download source
+
+A place where people can get a file. The object is the digest of the file, as the bytes of
+the digest that the hash function in the content gives. A reader that has the digest of a
+file asks for the boxes of this type with that object, and so it finds where to download the
+file. The opinion is always positive: it says that the publisher found the file at this place.
+
+The content is one source entry, as JSON text: a list with one list of six values. They are
+the id of the hash function (the hash of an empty input), the format of the content at the
+place, the hash of the content at the place, the format of the raw file, the link, and a
+Boolean that says if the link is a manifest of chunks. A reader downloads the file from the
+link, and it uses the file only if its digest is the object.
+
+Any publisher can publish a source of any file. A source does not need trust: a false source
+costs the reader one download. The weight of the box and the reputation of the publisher help
+a reader to select which sources to try first. The owner of the box can make it again with
+another source, so this type is not locked. A reader can use these boxes as a source of
+content by digest for opinions of other types, for example in the mode id of a reputation
+proof.
+
+=== formal
+about=a place where a file can be downloaded: the publisher found the file with this digest at the link of the content
+class=opinion-type
+content=one source entry, as UTF-8 JSON text: [[hash function id, content format, content hash, raw format, link, chunked]]; the five first values are text and the last one is a Boolean; chunked is true if the link is a manifest of chunk links
+ledger=on a ledger whose protocol can lock a box, the box is not locked
+name=file-source
+object=the bytes of the digest of the raw file, as the hash function of the content gives it
+positive=always true
+reader=a reader uses the file at the link only if the digest of its bytes is the object

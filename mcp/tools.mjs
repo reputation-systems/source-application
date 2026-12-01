@@ -32,7 +32,7 @@ export const TOOLS = [
   // ── Info ──────────────────────────────────────────────────────────────────
   {
     name: 'get_source_config',
-    description: 'Return the Source Application Type NFT ids, the configured Explorer, and the active signer mode (seed|unsigned).',
+    description: 'Return the Source Application type ids (each one is the digest of the formal of the type, the R4 of its boxes), the configured Explorer, and the active signer mode (seed|unsigned).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
   },
 
@@ -207,7 +207,7 @@ export const TOOLS = [
   },
   {
     name: 'mark_invalid_source',
-    description: 'Mark a FILE_SOURCE box invalid (negative opinion against INVALID_FILE_SOURCE_TYPE_NFT_ID, R5=sourceBoxId). Signing per SOURCE_SIGNER_MODE.',
+    description: 'Mark a FILE_SOURCE box invalid (negative opinion against INVALID_FILE_SOURCE_TYPE_ID, R5=sourceBoxId). Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
       properties: { mainBoxId: { type: 'string' }, sourceBoxId: { type: 'string' } },
@@ -217,7 +217,7 @@ export const TOOLS = [
   },
   {
     name: 'mark_unavailable_source',
-    description: 'Mark a URL unavailable (negative opinion against UNAVAILABLE_SOURCE_TYPE_NFT_ID, R5=sourceUrl). Signing per SOURCE_SIGNER_MODE.',
+    description: 'Mark a URL unavailable (negative opinion against UNAVAILABLE_SOURCE_TYPE_ID, R5=sourceUrl). Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
       properties: { mainBoxId: { type: 'string' }, sourceUrl: { type: 'string' } },
@@ -242,12 +242,12 @@ export const HANDLERS = {
   get_source_config: async () => ({
     explorerUri: EXPLORER_API,
     signerMode: signerMode(),
-    typeNfts: {
-      PROFILE_TYPE_NFT_ID: core.PROFILE_TYPE_NFT_ID,
-      FILE_SOURCE_TYPE_NFT_ID: core.FILE_SOURCE_TYPE_NFT_ID,
-      INVALID_FILE_SOURCE_TYPE_NFT_ID: core.INVALID_FILE_SOURCE_TYPE_NFT_ID,
-      UNAVAILABLE_SOURCE_TYPE_NFT_ID: core.UNAVAILABLE_SOURCE_TYPE_NFT_ID,
-      PROFILE_OPINION_TYPE_NFT_ID: core.PROFILE_OPINION_TYPE_NFT_ID
+    typeIds: {
+      PROFILE_TYPE_ID: core.PROFILE_TYPE_ID,
+      FILE_SOURCE_TYPE_ID: core.FILE_SOURCE_TYPE_ID,
+      INVALID_FILE_SOURCE_TYPE_ID: core.INVALID_FILE_SOURCE_TYPE_ID,
+      UNAVAILABLE_SOURCE_TYPE_ID: core.UNAVAILABLE_SOURCE_TYPE_ID,
+      PROFILE_OPINION_TYPE_ID: core.PROFILE_OPINION_TYPE_ID
     },
     profileTotalSupply: core.PROFILE_TOTAL_SUPPLY
   }),

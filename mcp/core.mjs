@@ -3,7 +3,7 @@
  *
  * There is NO re-implementation here. The read layer (Explorer box queries, R9
  * parsing, the `fetch*` reads, the pure aggregation helpers, the hash helpers and
- * the Type NFT ids) lives ONCE in `src/lib/ergo/*` and is compiled to a single
+ * the type ids) lives ONCE in `src/lib/ergo/*` and is compiled to a single
  * Node-loadable ESM module — `_generated/lib.bundle.mjs` — by `mcp/build.mjs`
  * (run `npm run build:mcp`). This file only:
  *
@@ -20,13 +20,15 @@ export const DEFAULT_EXPLORER_API =
   (typeof process !== 'undefined' && process.env && process.env.SOURCE_EXPLORER_API) ||
   'https://api.ergoplatform.com';
 
-// ── Type NFT ids + supply (from src/lib/ergo/envs.ts) ───────────────────────
-export const PROFILE_TYPE_NFT_ID = lib.PROFILE_TYPE_NFT_ID;
+// ── Type ids (digests of the formals) + supply (from src/lib/ergo/envs.ts) ──
+export const PROFILE_TYPE_ID = lib.PROFILE_TYPE_ID;
 export const PROFILE_TOTAL_SUPPLY = lib.PROFILE_TOTAL_SUPPLY;
-export const FILE_SOURCE_TYPE_NFT_ID = lib.FILE_SOURCE_TYPE_NFT_ID;
-export const INVALID_FILE_SOURCE_TYPE_NFT_ID = lib.INVALID_FILE_SOURCE_TYPE_NFT_ID;
-export const UNAVAILABLE_SOURCE_TYPE_NFT_ID = lib.UNAVAILABLE_SOURCE_TYPE_NFT_ID;
-export const PROFILE_OPINION_TYPE_NFT_ID = lib.PROFILE_OPINION_TYPE_NFT_ID;
+export const FILE_SOURCE_TYPE_ID = lib.FILE_SOURCE_TYPE_ID;
+export const INVALID_FILE_SOURCE_TYPE_ID = lib.INVALID_FILE_SOURCE_TYPE_ID;
+export const UNAVAILABLE_SOURCE_TYPE_ID = lib.UNAVAILABLE_SOURCE_TYPE_ID;
+export const PROFILE_OPINION_TYPE_ID = lib.PROFILE_OPINION_TYPE_ID;
+// The types that the application knows: the ones of the library and its own (src/lib/ergo/types.ts).
+export const sourceTypes = lib.sourceTypes;
 
 // ── R9 (de)serialization + byte helper (src/lib/ergo/{sourceObject,utils}.ts) ─
 export const serializeSourceEntry = lib.serializeSourceEntry;

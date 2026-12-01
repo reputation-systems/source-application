@@ -26,12 +26,13 @@
 		web_explorer_uri_tkn,
 		hashValidationEnabled,
 	} from "$lib/ergo/store";
-	import { PROFILE_TYPE_NFT_ID, ERGO_TREE_HASH } from "$lib/ergo/envs";
+	import { ERGO_TREE_HASH } from "$lib/ergo/envs";
 	import { User, Settings, Search, Plus, UserPlus } from "lucide-svelte";
 	import { get, writable } from "svelte/store";
 	import SettingsModal from "$lib/components/SettingsModal.svelte";
-	import { fetchAllUserProfiles, fetchTypeNfts, convertToRPBox } from "reputation-system";
-	import type { TypeNFT, ApiBox } from "reputation-system";
+	import { fetchAllUserProfiles, convertToRPBox, parseR6 } from "reputation-system";
+	import { sourceTypes } from "$lib/ergo/types";
+	import type { OpinionType, ApiBox } from "reputation-system";
 	import { createProfileBox } from "$lib/ergo/sourceStore";
 	import { searchByHash, loadProfileData } from "$lib/ergo/sourceFetch";
 	import ProfileSources from "$lib/components/ProfileSources.svelte";
@@ -168,7 +169,7 @@
 	 */
 	async function fallbackProfileDetection(
 		explorerUri: string,
-		availableTypes: Map<string, TypeNFT>
+		availableTypes: Map<string, OpinionType>
 	): Promise<import('reputation-system').ReputationProof | null> {
 		try {
 			if (typeof ergo === 'undefined') return null;
@@ -233,9 +234,8 @@
 				if (!box.additionalRegisters?.R5?.renderedValue) return false;
 				if (!box.additionalRegisters?.R6) return false;
 
-				// R6 must be false (unlocked)
-				const r6 = box.additionalRegisters.R6.renderedValue;
-				if (r6 !== "false") return false;
+				// R6 is the pair (locked, id): the reserve box must be unlocked
+				if (parseR6(box.additionalRegisters.R6.serializedValue)?.locked !== false) return false;
 
 				const tokenId = box.assets[0].tokenId;
 				const r5Rendered = box.additionalRegisters.R5.renderedValue as string;
@@ -311,7 +311,7 @@
 					const r5Match = rpbox.object_pointer === tokenId
 						|| hexToUtf8(rpbox.object_pointer) === tokenId;
 					if (r5Match) {
-						const typeId = rpbox.type.tokenId;
+						const typeId = rpbox.type.id;
 						if (!uniqueTypeIds.has(typeId)) {
 							uniqueTypeIds.add(typeId);
 							proof.types.push(rpbox.type);
@@ -330,7 +330,8 @@
 
 	async function loadUserProfile() {
 		try {
-			const types = await fetchTypeNfts(get(explorer_uri));
+			// The types that this application knows: no deployment, no fetch (the id is the digest of the formal)
+			const types = sourceTypes();
 
 			// First try the library's standard profile detection
 			// Pass empty array to accept any profile type (JUDGE, PROFILE, etc.)

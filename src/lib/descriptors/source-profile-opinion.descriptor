@@ -1,0 +1,18 @@
+tags: source-profile-opinion, profile opinion, trust
+
+An opinion of a profile about another profile in the source application: it trusts that
+profile or it does not. The object is the id of the proof token of the profile that the
+opinion is about: the 32 bytes of the id. The content is empty.
+
+A positive opinion says that the sources that the other profile publishes are good. A negative
+opinion says that they are not. A reader that computes the trust in a profile counts these
+opinions with the weight of each box and with the trust that it has in the author. The reader
+decides how many levels it follows, so a loop of profiles does not make it run for ever.
+
+=== formal
+about=trust in another profile as a publisher of sources: positive, it trusts it; negative, it does not
+class=opinion-type
+content=empty
+name=source-profile-opinion
+object=the 32 bytes of the id of the proof token of the profile that the opinion is about
+reader=a reader that follows the object limits the number of levels that it follows, and it does not follow the id of its own proof token

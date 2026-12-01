@@ -1,0 +1,18 @@
+tags: unavailable-source, unavailable link, dead link
+
+An opinion that a link does not give a file now: the server does not answer, or it does not
+have the file. The object is the link, as UTF-8 text. The content is empty.
+
+The opinion is always negative: it says that the link is not available. The reason can be a
+short fault, so a reader uses the number of these opinions and their dates, and not only one
+opinion. A link can be available again later. A reader that can try the link itself needs no
+trust.
+
+=== formal
+about=a link does not give a file now
+class=opinion-type
+content=empty
+name=unavailable-source
+object=the UTF-8 bytes of the link that is not available
+positive=always false
+reader=a reader counts the opinions of this type and their dates for each link, and it can try the link itself

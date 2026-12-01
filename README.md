@@ -4,7 +4,7 @@
 
 This repository describes a **decentralized File Discovery and Verification application** built on the Ergo blockchain, utilizing the **Ergo Reputation System**. The app acts as a decentralized directory that maps **file hashes** (Blake2b256) to **download sources** (URLs, IPFS CIDs, Magnet links).
 
-Resources on the web are dynamic: links rot, servers go down, and files are moved. Therefore, in this application, **objects are unlocked** (`R6=false`). This allows authors to update URLs when they break, and allows users to update their opinions (vote changes) as the quality of a source changes over time.
+Resources on the web are dynamic: links rot, servers go down, and files are moved. Therefore, in this application, **objects are unlocked** (the first Boolean of `R6` is `false`). This allows authors to update URLs when they break, and allows users to update their opinions (vote changes) as the quality of a source changes over time.
 
 # Core Concepts
 
@@ -13,9 +13,25 @@ Resources on the web are dynamic: links rot, servers go down, and files are move
 Every object is an Ergo box that follows the common reputation-proof contract.
 
 * **Token(0)**: `(repTokenId, amount)` — The reputation token protecting this contract.
-* **R4**: `Coll[Byte]` -> `typeId` (Identifies the object type).
-* **R6**: `Boolean` -> `isLocked` (Always `false` in this app).
+* **R4**: `Coll[Byte]` -> the digest of the formal of the opinion type (identifies the object type; see *Types* below).
+* **R6**: `(Boolean, Boolean)` -> `(locked, id)`. `locked` is always `false` in this app. `id` is the mode of R9: `false` if R9 holds the content (the source entry), `true` if it holds the digest of the content. This application publishes in mode inline (`false`), and it does not read a FILE_SOURCE in mode `id`.
 * **R7**: `Coll[Byte]` -> `propositionBytes` (Owner).
+
+## Types
+
+The types of the application are descriptors in `src/lib/descriptors/`. Each descriptor has **tags**, **prose** and a **formal**. Only the formal gives the identity: the id of a type is the blake2b-256 digest of its formal, and it is the R4 of its boxes. A type has no token and no deployment, and a change to the formal gives another type. `src/lib/ergo/types.ts` reads the descriptors and gives the ids.
+
+| Type | Descriptor | R5 (object) | R8 |
+| --- | --- | --- | --- |
+| `reputation-profile` | library `reputation-system` | the id of the proof token | always `true` |
+| `file-source` | `file-source.descriptor` | the digest of the file | always `true` |
+| `invalid-file-source` | `invalid-file-source.descriptor` | the id of the box of the source | always `false` |
+| `unavailable-source` | `unavailable-source.descriptor` | the link (UTF-8) | always `false` |
+| `source-profile-opinion` | `source-profile-opinion.descriptor` | the id of the proof token of the profile | trust / distrust |
+
+## Content by digest
+
+A FILE_SOURCE box gives where to download a file by its digest, so it can be the place for the content of a box of another reputation proof in mode `id` (R9 holds the blake2b-256 digest, and the content does not fit in the box). `createFileSourceContentStore({ explorerUri })` gives a `ContentStore` for the `reputation-system` library: `resolve(digest)` downloads the file from the links of the FILE_SOURCE boxes and uses only bytes whose digest is the one asked. `publish` checks that the content is available. The author first uploads the file and adds its FILE_SOURCE (hash function blake2b-256), waits for the confirmation, and then makes the opinion in mode `id`: two transactions that spend the same profile box cannot be in the mempool together.
 
 ---
 
@@ -23,9 +39,9 @@ Every object is an Ergo box that follows the common reputation-proof contract.
 
 Represents a specific location (URL) where a file with a specific hash can be found.
 
-* **R4**: `FILE_SOURCE`
+* **R4**: the type `file-source`
 * **R5**: `raw_file_hash` (Hash function digest). **This is the anchor.** Users search by this hash.
-* **R6**: `false` (Unlocked). If the link dies, the owner spends this box and outputs a new one with the *same* R5 (hash) but updated R9 (URL).
+* **R6**: `(false, false)` (Unlocked, mode inline). If the link dies, the owner spends this box and outputs a new one with the *same* R5 (hash) but updated R9 (URL).
 * **R9**: `Coll[Byte]` JSON utf-8 tuple (ergoscript doesn't support this structure) — A single source entry (serialized as a one-element array), containing:
   * `hash_function_id` — The ID of the hash function, determined by `HASH(EMPTY_INPUT)` ([spec](https://github.com/celaut-project/docs/blob/master/FAQ.md#hash-algorithm-identification))
   * `url_link` — Link to a GET resource with the content file
@@ -37,7 +53,7 @@ Represents a specific location (URL) where a file with a specific hash can be fo
 
 Represents a user's feedback on a **specific version** of a source. (says if the source (url etc ...) is correct, not an oppinion about the file itself.)
 
-* **R4**: `SOURCE_OPINION`
+* **R4**: `SOURCE_OPINION` (deprecated: it has no type now. `invalid-file-source` and `unavailable-source` replace it)
 * **R5**: `target_box_id` (The specific Ergo box ID of the 1. being rated).
 * **R8**: `Boolean` (Positive/Negative).
 * **R6**: `false` (Unlocked). The author can change their mind (e.g., if a file stops working, they can update their opinion from Positive to Negative).
@@ -53,10 +69,10 @@ Represents a user's feedback on a **specific version** of a source. (says if the
 
 Since links update frequently and lose their attached opinions, we need a persistent trust mechanism. This object represents trusting a **User/Profile** rather than a specific box.
 
-* **R4**: `PROFILE_OPINION`
+* **R4**: the type `source-profile-opinion`
 * **R5**: `target_profile_token_id` (The Reputation Token ID of the user being trusted).
 * **R8**: `Boolean` (Trust/Distrust).
-* **R6**: `false` (Unlocked).
+* **R6**: `(false, false)` (Unlocked).
 
 > **UI Behavior:** When a trusted user (User A) posts a new `FILE_SOURCE` (or updates an old one), the UI can display: *"Source provided by User A (Trusted by You/Community)"*, even if that specific new box has 0 direct votes yet.
 

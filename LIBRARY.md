@@ -398,13 +398,26 @@ import type {
 
 ```typescript
 import {
-  PROFILE_TYPE_NFT_ID,
-  FILE_SOURCE_TYPE_NFT_ID,
-  INVALID_FILE_SOURCE_TYPE_NFT_ID,
-  UNAVAILABLE_SOURCE_TYPE_NFT_ID,
-  PROFILE_OPINION_TYPE_NFT_ID,
+  PROFILE_TYPE_ID,
+  FILE_SOURCE_TYPE_ID,
+  INVALID_FILE_SOURCE_TYPE_ID,
+  UNAVAILABLE_SOURCE_TYPE_ID,
+  PROFILE_OPINION_TYPE_ID,
   PROFILE_TOTAL_SUPPLY
 } from 'source-application';
+```
+
+Each `*_TYPE_ID` is the digest of the formal of an opinion type (the R4 of its boxes). The descriptors are in `src/lib/descriptors/`. `SOURCE_TYPES` and `sourceTypes()` give the types as `OpinionType` objects (`sourceTypes()` also has the types of the `reputation-system` library).
+
+## Content by digest
+
+```typescript
+import { createFileSourceContentStore } from 'source-application';
+
+// A ContentStore for the mode `id` of reputation-system: it finds the content with the FILE_SOURCE boxes.
+const store = createFileSourceContentStore({ explorerUri });
+const content = await store.resolve(digest); // Uint8Array | null (only bytes whose blake2b-256 digest is `digest`)
+await store.publish(bytes, digest);          // checks that the content is available; it makes no box
 ```
 
 ---

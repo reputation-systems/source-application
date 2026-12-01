@@ -114,12 +114,12 @@ async function handleRest(req, res, url, query) {
   // ---- GET reads ----
   if (method === 'GET') {
     if (path === '/api/config') {
-      return sendJson(res, 200, { explorerUri: EXPLORER_API, signerMode: signerMode(), typeNfts: {
-        PROFILE_TYPE_NFT_ID: core.PROFILE_TYPE_NFT_ID,
-        FILE_SOURCE_TYPE_NFT_ID: core.FILE_SOURCE_TYPE_NFT_ID,
-        INVALID_FILE_SOURCE_TYPE_NFT_ID: core.INVALID_FILE_SOURCE_TYPE_NFT_ID,
-        UNAVAILABLE_SOURCE_TYPE_NFT_ID: core.UNAVAILABLE_SOURCE_TYPE_NFT_ID,
-        PROFILE_OPINION_TYPE_NFT_ID: core.PROFILE_OPINION_TYPE_NFT_ID
+      return sendJson(res, 200, { explorerUri: EXPLORER_API, signerMode: signerMode(), typeIds: {
+        PROFILE_TYPE_ID: core.PROFILE_TYPE_ID,
+        FILE_SOURCE_TYPE_ID: core.FILE_SOURCE_TYPE_ID,
+        INVALID_FILE_SOURCE_TYPE_ID: core.INVALID_FILE_SOURCE_TYPE_ID,
+        UNAVAILABLE_SOURCE_TYPE_ID: core.UNAVAILABLE_SOURCE_TYPE_ID,
+        PROFILE_OPINION_TYPE_ID: core.PROFILE_OPINION_TYPE_ID
       } });
     }
     if (path === '/api/hash-algorithms') {

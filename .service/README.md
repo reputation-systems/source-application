@@ -49,7 +49,7 @@ Reads (GET):
 
 | Route | Maps to |
 |-------|---------|
-| `GET /api/config` | type NFT ids + signer mode |
+| `GET /api/config` | type ids (digests of the formals) + signer mode |
 | `GET /api/sources?hash=HASH` | `fetchFileSourcesByHash` |
 | `GET /api/sources/by-profile?profileTokenId=ID&limit=N` | `fetchFileSourcesByProfile` |
 | `GET /api/sources/:boxId/invalidations` | `fetchInvalidFileSources` |
@@ -88,10 +88,9 @@ here `update_file_source` publishes a **new** FILE_SOURCE opinion carrying the
 new content for the same hash; the previous box is left in place (it can be
 invalidated separately).
 
-## Type NFT placeholders
+## Types
 
-`INVALID_FILE_SOURCE_TYPE_NFT_ID`, `UNAVAILABLE_SOURCE_TYPE_NFT_ID`, and
-`PROFILE_OPINION_TYPE_NFT_ID` are still PLACEHOLDER (all-zero) values in
-`src/lib/ergo/envs.ts`; they are preserved verbatim. Reads against them simply
-return empty arrays until the real Type NFTs are minted. `FILE_SOURCE_TYPE_NFT_ID`
-and `PROFILE_TYPE_NFT_ID` are real and return live data.
+The types are descriptors in `src/lib/descriptors/` (tags, prose and formal). The id of a type
+is the digest of its formal, and it is the R4 of its boxes. No type needs a token or a
+deployment, so `GET /api/config` gives the same ids for every reader that has the same formals.
+The profile uses the type `reputation-profile` of the `reputation-system` library.

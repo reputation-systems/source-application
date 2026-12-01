@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
-import { type ReputationProof, type TypeNFT } from 'reputation-system';
+import { type ReputationProof, type OpinionType } from 'reputation-system';
+import { sourceTypes } from './types';
 import { type FileSource, type InvalidFileSource, type UnavailableSource, type ProfileOpinion, type CachedData } from './sourceObject';
 import { network_id } from './envs';
 
@@ -12,7 +13,7 @@ export const balance = writable<number | null>(null);
 export const compute_deep_level = writable<number>(5);
 export const searchStore = writable<string | null>(null);
 export const data_store = writable<any | null>(null);
-export const types = writable<Map<string, TypeNFT>>(new Map());
+export const types = writable<Map<string, OpinionType>>(sourceTypes());
 
 // Main store for holding fetched reputation proofs, keyed by token ID.
 export const proofs = writable<Map<string, ReputationProof>>(new Map());

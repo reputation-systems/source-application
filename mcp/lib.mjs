@@ -2,13 +2,14 @@
  * Signer + main-box helpers for the Source Application MCP / `.service`.
  *
  * Source Application writes ARE reputation opinions (a FILE_SOURCE is a positive
- * opinion against the FILE_SOURCE Type NFT; an invalidation/unavailability/trust
- * are opinions against their respective Type NFTs). So publishing reuses the
+ * opinion of the FILE_SOURCE type; an invalidation/unavailability/trust
+ * are opinions of their respective types). So publishing reuses the
  * reputation library's headless Node entry exactly like
  * `reputation-system/mcp/lib.mjs`: a Signer is built from the environment and
  * passed to `create_profile_with_signer` / `create_opinion_with_signer`.
  */
-import { SeedSigner, UnsignedSigner } from 'reputation-system/node';
+import { SeedSigner, UnsignedSigner, convertToRPBox } from 'reputation-system/node';
+import { sourceTypes } from './core.mjs';
 
 export const EXPLORER_API = process.env.SOURCE_EXPLORER_API || 'https://api.ergoplatform.com';
 
@@ -54,8 +55,8 @@ export function signerMode() {
 
 /**
  * Fetch a reputation-proof box by id and shape it into the RPBox `main_box` that
- * `create_opinion_with_signer` consumes. R4 (rendered) is its Type NFT id, which
- * the contract requires as a data input. For Source Application writes this is
+ * `create_opinion_with_signer` consumes. R4 is the digest of the formal of its type,
+ * and R6 is the pair (locked, id): the library reads both. For Source Application writes this is
  * the author's PROFILE box (the box that holds their reputation token).
  */
 export async function fetchMainBox(mainBoxId) {
@@ -71,29 +72,11 @@ export async function fetchMainBox(mainBoxId) {
     throw new Error(`Box ${mainBoxId} holds no reputation token; not a valid main box.`);
   }
 
-  return {
-    box: {
-      boxId: box.boxId,
-      value: box.value.toString(),
-      assets: (box.assets ?? []).map((a) => ({ tokenId: a.tokenId, amount: a.amount.toString() })),
-      ergoTree: box.ergoTree,
-      creationHeight: box.creationHeight,
-      additionalRegisters: Object.entries(box.additionalRegisters ?? {}).reduce((acc, [k, v]) => {
-        acc[k] = v.serializedValue;
-        return acc;
-      }, {}),
-      index: box.index ?? 0,
-      transactionId: box.transactionId
-    },
-    box_id: box.boxId,
-    type: { tokenId: box?.additionalRegisters?.R4?.renderedValue || '' },
-    token_id: reputationTokenId,
-    token_amount: Number(box.assets[0].amount),
-    object_pointer: box?.additionalRegisters?.R5?.renderedValue || '',
-    is_locked: box?.additionalRegisters?.R6?.renderedValue === 'true',
-    polarization: box?.additionalRegisters?.R8?.renderedValue === 'true',
-    content: {}
-  };
+  const main_box = convertToRPBox(box, reputationTokenId, sourceTypes());
+  if (!main_box) {
+    throw new Error(`Box ${mainBoxId} is not a valid box of the reputation proof protocol (R6 must be a pair of Booleans).`);
+  }
+  return main_box;
 }
 
 /** Normalize a SignerResult into an MCP/REST-friendly payload. */

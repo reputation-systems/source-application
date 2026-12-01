@@ -2,17 +2,17 @@ import { create_profile, create_opinion, update_opinion, remove_opinion } from '
 import { type RPBox, type ReputationProof } from 'reputation-system';
 import { type FileSource, type SourceEntry, serializeSourceEntry, getPrimaryUrl } from './sourceObject';
 import {
-    FILE_SOURCE_TYPE_NFT_ID,
-    INVALID_FILE_SOURCE_TYPE_NFT_ID,
-    UNAVAILABLE_SOURCE_TYPE_NFT_ID,
-    PROFILE_OPINION_TYPE_NFT_ID,
+    FILE_SOURCE_TYPE_ID,
+    INVALID_FILE_SOURCE_TYPE_ID,
+    UNAVAILABLE_SOURCE_TYPE_ID,
+    PROFILE_OPINION_TYPE_ID,
     PROFILE_TOTAL_SUPPLY,
-    PROFILE_TYPE_NFT_ID,
+    PROFILE_TYPE_ID,
 } from './envs';
 
 /**
  * Gets the main profile box from a ReputationProof.
- * Returns the first box with PROFILE_TYPE_NFT_ID as its type.
+ * Returns the reserve box: the box whose object is the id of the proof token.
  */
 function getMainProfileBox(proof: ReputationProof | null): RPBox | null {
     if (!proof) return null;
@@ -28,7 +28,7 @@ export async function createProfileBox(explorerUri: string): Promise<string> {
     const profileTxId = await create_profile(
         explorerUri,
         PROFILE_TOTAL_SUPPLY,
-        PROFILE_TYPE_NFT_ID,
+        PROFILE_TYPE_ID,
         { name: "Anon" }
     );
 
@@ -81,7 +81,7 @@ export async function addFileSource(
     const tx = await create_opinion(
         explorerUri,                // explorerUri: Explorer API endpoint
         1,                          // token_amount: 1 token for the new file source box
-        FILE_SOURCE_TYPE_NFT_ID,    // type_nft_id: Type NFT for FILE_SOURCE
+        FILE_SOURCE_TYPE_ID,        // type_id: digest of the formal of file-source
         fileHash,                   // object_pointer: R5 - The raw file hash
         true,                       // polarization: R8 - Positive opinion
         serializedContent,          // content: R9 - Serialized source entry
@@ -178,7 +178,7 @@ export async function markInvalidSource(sourceBoxId: string, proof: ReputationPr
     const tx = await create_opinion(
         explorerUri,
         1,
-        INVALID_FILE_SOURCE_TYPE_NFT_ID,
+        INVALID_FILE_SOURCE_TYPE_ID,
         sourceBoxId,
         false,
         null,
@@ -207,7 +207,7 @@ export async function markUnavailableSource(sourceUrl: string, proof: Reputation
     const tx = await create_opinion(
         explorerUri,
         1,
-        UNAVAILABLE_SOURCE_TYPE_NFT_ID,
+        UNAVAILABLE_SOURCE_TYPE_ID,
         sourceUrl,
         false,
         null,
@@ -236,7 +236,7 @@ export async function trustProfile(profileTokenId: string, isTrusted: boolean, p
     const tx = await create_opinion(
         explorerUri,
         1,
-        PROFILE_OPINION_TYPE_NFT_ID,
+        PROFILE_OPINION_TYPE_ID,
         profileTokenId,
         isTrusted,
         null,

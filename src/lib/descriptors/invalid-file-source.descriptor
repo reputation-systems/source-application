@@ -1,0 +1,19 @@
+tags: invalid-file-source, invalid source, fake source
+
+An opinion that a file-source is false or wrong: the file at its link does not have the
+digest that the source says, or it is not the file. The object is the id of the box of the
+file-source. The content is empty.
+
+The opinion is always negative: it says that the source is not valid. A reader counts these
+opinions for each source. The weight of the box and the reputation of the publisher help it to
+decide if it shows the source. A reader that can check the file itself needs no trust: it
+downloads the file and calculates its digest.
+
+=== formal
+about=a file-source is not valid: the file at its link does not have the digest that it says
+class=opinion-type
+content=empty
+name=invalid-file-source
+object=the 32 bytes of the id of the box of the file-source that the opinion is about
+positive=always false
+reader=a reader counts the opinions of this type for each source, and it can check the file itself

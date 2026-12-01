@@ -13,7 +13,7 @@ npm run mcp          # speaks MCP over stdio
 ## Reads reuse `src/` — they are not re-implemented
 
 The read layer (Explorer box queries, R9 parsing, the `fetch*` reads, the pure
-aggregation helpers, the hash helpers, and the Type NFT ids) lives **once**, in
+aggregation helpers, the hash helpers, and the type ids) lives **once**, in
 `src/lib/ergo/*`. `npm run build:mcp` runs [esbuild](https://esbuild.github.io)
 over `_entry.mjs` to compile that TypeScript into a single Node-loadable ESM
 module, `_generated/lib.bundle.mjs`. `core.mjs` is then a thin adapter that
