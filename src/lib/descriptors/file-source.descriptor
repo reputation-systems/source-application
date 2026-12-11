@@ -14,15 +14,16 @@ link, and it uses the file only if its digest is the object.
 Any publisher can publish a source of any file. A source does not need trust: a false source
 costs the reader one download. The weight of the box and the reputation of the publisher help
 a reader to select which sources to try first. The owner of the box can make it again with
-another source, so this type is not locked. A reader can use these boxes as a source of
-content by digest for opinions of other types, for example in the mode id of a reputation
-proof.
+another source. For this reason, the application publishes these boxes not locked, on a
+ledger whose protocol can lock a box. The type does not say this: the publisher selects the
+lock for each box, and an opinion that a node signs off the chain has no lock. A reader can use
+these sources to get the content of opinions of other types, when they give the digest of the
+content and not the content.
 
 === formal
 about=a place where a file can be downloaded: the publisher found the file with this digest at the link of the content
 class=opinion-type
 content=one source entry, as UTF-8 JSON text: [[hash function id, content format, content hash, raw format, link, chunked]]; the five first values are text and the last one is a Boolean; chunked is true if the link is a manifest of chunk links
-ledger=on a ledger whose protocol can lock a box, the box is not locked
 name=file-source
 object=the bytes of the digest of the raw file, as the hash function of the content gives it
 positive=always true
