@@ -12,7 +12,7 @@ npm install source-application
 
 - **Decentralized File Discovery**: Find and share download sources for files by hash
 - **Reputation System**: Trust-based verification using Ergo blockchain reputation proofs
-- **Opinion Mechanisms**: Confirm, invalidate, or mark sources as unavailable
+- **Opinion Mechanisms**: Confirm, dispute, or mark sources as unavailable
 - **Profile Management**: Create and manage user reputation profiles
 - **Island Components**: Three ready-to-use Svelte components that work standalone
 - **TypeScript SDK**: Full API for custom integrations
@@ -119,7 +119,7 @@ Complete file source display for a specific file hash, including tabs for source
 - `fileHash: string` - The Blake2b256 hash of the file to display (required)
 - `profile: ReputationProof | null` - The current user's profile (optional, for enabling actions)
 - `sources: FileSource[]` - List of sources for this hash
-- `invalidFileSources: CachedData<InvalidFileSource[]>` - Map of invalidations
+- `invalidFileSources: CachedData<FileSourceDispute[]>` - Map of disputes (negative `file-source` opinions)
 - `unavailableSources: CachedData<UnavailableSource[]>` - Map of unavailabilities
 - `isLoading: boolean` - Loading state
 - `explorerUri: string` - Ergo Explorer API endpoint
@@ -161,7 +161,7 @@ Display a single file source with voting and editing actions.
 **Props:**
 - `source: FileSource` - The file source to display
 - `profile: ReputationProof | null` - The current user's profile
-- `invalidations: InvalidFileSource[]` - List of invalidations for this source
+- `invalidations: FileSourceDispute[]` - List of disputes (negative `file-source` opinions) for this source
 - `unavailabilities: UnavailableSource[]` - List of unavailabilities for this source
 - `explorerUri: string` - Ergo Explorer API endpoint
 - `source_explorer_url: string` - Base URL for the source explorer (used for deep links)
@@ -200,7 +200,7 @@ Display a single file source with voting and editing actions.
 ### Profile Functions
 
 #### createProfileBox
-Create a new reputation profile for the user.
+Create a new reputation proof for the user (the type `proof-description`).
 
 ```typescript
 import { createProfileBox } from 'source-application';
@@ -234,13 +234,13 @@ const sources = await fetchFileSourcesByProfile(profileTokenId, limit, explorerU
 ```
 
 #### Other Fetch Functions
-- `fetchInvalidFileSources(sourceBoxId, explorerUri)` - Get invalidations for a source
+- `fetchFileSourceDisputes(fileHash, explorerUri, hashFunctionId?)` - Get the negative `file-source` opinions of a file
 - `fetchUnavailableSources(sourceUrl, explorerUri)` - Get unavailability reports for a URL
 - `fetchProfileOpinions(profileTokenId, explorerUri)` - Get trust/distrust opinions for a profile
-- `fetchInvalidFileSourcesByProfile(profileTokenId, limit, explorerUri)` - Get invalidations by profile
+- `fetchFileSourceDisputesByProfile(profileTokenId, limit, explorerUri)` - Get disputes by proof
 - `fetchUnavailableSourcesByProfile(profileTokenId, limit, explorerUri)` - Get unavailabilities by profile
 - `fetchProfileOpinionsByAuthor(authorTokenId, explorerUri)` - Get opinions given by a profile
-- `searchByHash(fileHash, explorerUri)` - Load file sources, invalidations, and unavailabilities
+- `searchByHash(fileHash, explorerUri)` - Load file sources, disputes, and unavailabilities
 - `loadProfileData(profileTokenId, explorerUri)` - Load all data related to a profile
 
 ---
@@ -248,45 +248,56 @@ const sources = await fetchFileSourcesByProfile(profileTokenId, limit, explorerU
 ### Source Store Functions (Actions)
 
 #### addFileSource
-Add a new file source to the network.
+Add a new file source (a positive `file-source` opinion). The object is the id of the file, and the content is the canonical JSON with `file`, `link` and `manifest`.
 
 ```typescript
 import { addFileSource } from 'source-application';
 
 const txId = await addFileSource(
-  "abc123...", // file hash
-  "https://example.com/file.zip", // source URL
+  "abc123...", // Hash.value of the file, in base 16
+  "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8", // Hash.type: the id of the hash function
+  { link: "https://example.com/file.zip", manifest: false }, // SourceEntry
   profile, // ReputationProof
   explorerUri
 );
 ```
 
+#### publishFileSource
+Publish a source of bytes that the caller has. It makes the `file-source` of the blake2b-256 digest of the bytes. The caller first puts the bytes at the link.
+
+```typescript
+import { publishFileSource } from 'source-application';
+
+const txId = await publishFileSource(bytes, "https://example.com/file.zip", profile, explorerUri);
+```
+
 #### confirmSource
-Confirm an existing file source (create duplicate FILE_SOURCE).
+Confirm an existing file source (a positive `file-source` opinion with the same content).
 
 ```typescript
 import { confirmSource } from 'source-application';
 
 const txId = await confirmSource(
-  "abc123...", // file hash
-  "https://example.com/file.zip", // source URL
+  "abc123...", // Hash.value of the file
+  "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8", // Hash.type
+  { link: "https://example.com/file.zip", manifest: false },
   profile, // ReputationProof
   currentSources, // FileSource[]
   explorerUri
 );
 ```
 
-#### markInvalidSource
-Mark a file source as fake or incorrect.
+#### disputeFileSource
+Say that a place does not give the file (a negative `file-source` opinion with the same content).
 
 ```typescript
-import { markInvalidSource } from 'source-application';
+import { disputeFileSource } from 'source-application';
 
-const txId = await markInvalidSource(sourceBoxId, profile, explorerUri);
+const txId = await disputeFileSource(source, profile, explorerUri); // source: FileSource
 ```
 
 #### markUnavailableSource
-Mark a source URL as no longer available.
+Mark a link as no longer available.
 
 ```typescript
 import { markUnavailableSource } from 'source-application';
@@ -295,15 +306,14 @@ const txId = await markUnavailableSource(sourceUrl, profile, explorerUri);
 ```
 
 #### updateFileSource
-Update an existing file source with a new URL.
+Update an existing file source with a new link. The content changes, so the new box has another opinion id.
 
 ```typescript
 import { updateFileSource } from 'source-application';
 
 const txId = await updateFileSource(
   oldBoxId,
-  fileHash,
-  newSourceUrl,
+  { link: newLink, manifest: false },
   profile,
   explorerUri
 );
@@ -381,7 +391,7 @@ const scoreData = aggregateSourceScore(
 ```typescript
 import type {
   FileSource,
-  InvalidFileSource,
+  FileSourceDispute,
   UnavailableSource,
   ProfileOpinion,
   ReputationProof,
@@ -398,12 +408,11 @@ import type {
 
 ```typescript
 import {
-  PROFILE_TYPE_ID,
+  PROOF_DESCRIPTION_TYPE_ID,
   FILE_SOURCE_TYPE_ID,
-  INVALID_FILE_SOURCE_TYPE_ID,
   UNAVAILABLE_SOURCE_TYPE_ID,
-  PROFILE_OPINION_TYPE_ID,
-  PROFILE_TOTAL_SUPPLY
+  SOURCE_PROOF_OPINION_TYPE_ID,
+  PROOF_TOTAL_SUPPLY
 } from 'source-application';
 ```
 
@@ -414,9 +423,10 @@ Each `*_TYPE_ID` is the digest of the formal of an opinion type (the R4 of its b
 ```typescript
 import { createFileSourceContentStore } from 'source-application';
 
-// A ContentStore for the mode `id` of reputation-system: it finds the content with the FILE_SOURCE boxes.
+// A ContentStore for the mode `id` of reputation-system: it finds the content with the `file-source` boxes.
 const store = createFileSourceContentStore({ explorerUri });
 const content = await store.resolve(digest); // Uint8Array | null (only bytes whose blake2b-256 digest is `digest`)
+const other = await store.getByDigest(hashType, digest); // the same, for the hash function with the id `hashType`
 await store.publish(bytes, digest);          // checks that the content is available; it makes no box
 ```
 

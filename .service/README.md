@@ -50,11 +50,11 @@ Reads (GET):
 | Route | Maps to |
 |-------|---------|
 | `GET /api/config` | type ids (digests of the formals) + signer mode |
-| `GET /api/sources?hash=HASH` | `fetchFileSourcesByHash` |
+| `GET /api/sources?hash=HASH&hashFunctionId=ID` | `fetchFileSourcesByHash` |
 | `GET /api/sources/by-profile?profileTokenId=ID&limit=N` | `fetchFileSourcesByProfile` |
-| `GET /api/sources/:boxId/invalidations` | `fetchInvalidFileSources` |
+| `GET /api/disputes?hash=HASH&hashFunctionId=ID` | `fetchFileSourceDisputes` |
 | `GET /api/unavailable?url=URL` | `fetchUnavailableSources` |
-| `GET /api/invalidations/by-profile?profileTokenId=ID&limit=N` | `fetchInvalidFileSourcesByProfile` |
+| `GET /api/disputes/by-profile?profileTokenId=ID&limit=N` | `fetchFileSourceDisputesByProfile` |
 | `GET /api/unavailable/by-profile?profileTokenId=ID&limit=N` | `fetchUnavailableSourcesByProfile` |
 | `GET /api/profiles/:profileTokenId/opinions` | `fetchProfileOpinions` |
 | `GET /api/profiles/:authorTokenId/opinions-given` | `fetchProfileOpinionsByAuthor` |
@@ -67,16 +67,17 @@ Writes (POST, signed per `SOURCE_SIGNER_MODE`):
 | Route | Body | Maps to |
 |-------|------|---------|
 | `POST /api/profile` | `{content?}` | `createProfileBox` |
-| `POST /api/sources` | `{mainBoxId, fileHash, sourceEntry}` | `addFileSource` |
-| `POST /api/sources/confirm` | `{mainBoxId, fileHash, sourceEntry}` | `confirmSource` |
-| `POST /api/sources/update` | `{mainBoxId, fileHash, sourceEntry}` | `updateFileSource` (see note) |
-| `POST /api/sources/invalidate` | `{mainBoxId, sourceBoxId}` | `markInvalidSource` |
+| `POST /api/sources` | `{mainBoxId, fileHash, hashFunctionId?, sourceEntry}` | `addFileSource` |
+| `POST /api/sources/confirm` | `{mainBoxId, fileHash, hashFunctionId?, sourceEntry}` | `confirmSource` |
+| `POST /api/sources/update` | `{mainBoxId, fileHash, hashFunctionId?, sourceEntry}` | `updateFileSource` (see note) |
+| `POST /api/sources/dispute` | `{mainBoxId, fileHash, hashFunctionId?, sourceEntry}` | `disputeFileSource` |
+| `POST /api/sources/publish` | `{mainBoxId, contentBase64, link, manifest?, hashFunctionId?}` | `publishFileSource` |
 | `POST /api/unavailable` | `{mainBoxId, sourceUrl}` | `markUnavailableSource` |
 | `POST /api/profiles/trust` | `{mainBoxId, profileTokenId, isTrusted}` | `trustProfile` |
 
-`sourceEntry` = `{hashFunctionId, contentFormat, contentHash, rawFormat, urlLink, isChunked?}`.
+`sourceEntry` = `{link, manifest}`. `link` is a URI (RFC 3986). `manifest` is `false` if the link gives the bytes of the file, and `true` if the link gives a text with one URI on each line. `hashFunctionId` is the id of the hash function of `fileHash` (default: blake2b-256).
 
-`mainBoxId` is the author's **PROFILE box** id (the box holding their reputation
+`mainBoxId` is the author's **proof box** id (the box holding their reputation
 token); every opinion is split from it.
 
 ### Note on `update_file_source`
@@ -86,11 +87,11 @@ The original browser flow spends the previous FILE_SOURCE box via
 entry exposes `create_*_with_signer` but **not** `update_opinion_with_signer`, so
 here `update_file_source` publishes a **new** FILE_SOURCE opinion carrying the
 new content for the same hash; the previous box is left in place (it can be
-invalidated separately).
+disputed separately).
 
 ## Types
 
 The types are descriptors in `src/lib/descriptors/` (tags, prose and formal). The id of a type
 is the digest of its formal, and it is the R4 of its boxes. No type needs a token or a
 deployment, so `GET /api/config` gives the same ids for every reader that has the same formals.
-The profile uses the type `reputation-profile` of the `reputation-system` library.
+The proof uses the type `proof-description` of the `reputation-system` library.
