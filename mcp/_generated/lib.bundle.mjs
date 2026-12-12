@@ -3,15 +3,15 @@
 
 // src/lib/ergo/sourceObject.ts
 function getPrimaryUrl(source) {
-  return source.source?.urlLink || "";
+  return source.source?.link || "";
 }
 function getAllUrls(source) {
-  return source.source?.urlLink ? [source.source.urlLink] : [];
+  return source.source?.link ? [source.source.link] : [];
 }
 function groupByDownloadSource(sources, invalidationsMap, unavailabilitiesMap) {
   const groups = {};
   for (const source of sources) {
-    const url = source.source?.urlLink;
+    const url = source.source?.link;
     if (!url)
       continue;
     if (!groups[url]) {
@@ -29,8 +29,10 @@ function groupByDownloadSource(sources, invalidationsMap, unavailabilitiesMap) {
     if (!groups[url].owners.includes(source.ownerTokenId)) {
       groups[url].owners.push(source.ownerTokenId);
     }
-    const boxInvalidations = invalidationsMap[source.id]?.data || [];
-    groups[url].invalidations.push(...boxInvalidations);
+    for (const inv of invalidationsMap[source.id]?.data || []) {
+      if (!groups[url].invalidations.some((i) => i.id === inv.id))
+        groups[url].invalidations.push(inv);
+    }
   }
   return Object.values(groups).sort((a, b) => b.sources.length - a.sources.length);
 }
@@ -53,11 +55,11 @@ function calculateProfileTrust(profileTokenId, opinions) {
   return trust - distrust;
 }
 function aggregateSourceScore(source, allSources, invalidations, unavailabilities, profileOpinions = []) {
-  const sourceUrl = source.source?.urlLink || "";
+  const sourceUrl = source.source?.link || "";
   const confirmations = allSources.filter(
-    (s) => s.id !== source.id && s.fileHash === source.fileHash && s.source?.urlLink === sourceUrl
+    (s) => s.id !== source.id && s.opinionId === source.opinionId
   );
-  const filteredInvalidations = invalidations.filter((inv) => inv.targetBoxId === source.id);
+  const filteredInvalidations = invalidations.filter((inv) => inv.opinionId === source.opinionId);
   const filteredUnavailabilities = unavailabilities.filter((un) => un.sourceUrl === sourceUrl);
   const confirmationScore = confirmations.reduce((sum, s) => sum + s.reputationAmount, 0);
   const invalidationScore = filteredInvalidations.reduce((sum, inv) => sum + inv.reputationAmount, 0);
@@ -72,63 +74,6 @@ function aggregateSourceScore(source, allSources, invalidations, unavailabilitie
     invalidationScore,
     unavailabilityScore,
     ownerTrustScore
-  };
-}
-function serializeSourceEntry(entry) {
-  const tuple = [
-    entry.hashFunctionId,
-    entry.contentFormat,
-    entry.contentHash,
-    entry.rawFormat,
-    entry.urlLink,
-    entry.isChunked ?? false
-  ];
-  return JSON.stringify([tuple]);
-}
-function deserializeSourceEntry(content) {
-  const empty = {
-    hashFunctionId: "",
-    contentFormat: "",
-    contentHash: "",
-    rawFormat: "",
-    urlLink: ""
-  };
-  if (!content || content.trim() === "")
-    return empty;
-  try {
-    const parsed = JSON.parse(content);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      const tuple = parsed[0];
-      if (Array.isArray(tuple) && tuple.length >= 5) {
-        return {
-          hashFunctionId: tuple[0] || "",
-          contentFormat: tuple[1] || "",
-          contentHash: tuple[2] || "",
-          rawFormat: tuple[3] || "",
-          urlLink: tuple[4] || "",
-          isChunked: tuple[5] === true
-        };
-      }
-      if (typeof tuple === "object" && tuple !== null && !Array.isArray(tuple)) {
-        return {
-          hashFunctionId: tuple.hashFunctionId || "",
-          contentFormat: tuple.contentFormat || tuple.contentFormatNftId || "",
-          contentHash: tuple.contentHash || "",
-          rawFormat: tuple.rawFormat || tuple.rawFormatNftId || "",
-          urlLink: tuple.urlLink || "",
-          isChunked: tuple.isChunked === true
-        };
-      }
-    }
-  } catch {
-  }
-  return {
-    hashFunctionId: "",
-    contentFormat: "",
-    contentHash: "",
-    rawFormat: "",
-    urlLink: content,
-    isChunked: false
   };
 }
 
@@ -1074,38 +1019,57 @@ function hexToUtf8(hexString) {
     return null;
   }
 }
+function uint8ArrayToHex(array) {
+  return [...new Uint8Array(array)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+function hexToBytes(hexString) {
+  if (!hexString || typeof hexString !== "string" || !/^[0-9a-fA-F]*$/.test(hexString)) {
+    return null;
+  }
+  if (hexString.length % 2 !== 0) {
+    return null;
+  }
+  try {
+    const byteArray = new Uint8Array(hexString.length / 2);
+    for (let i = 0; i < byteArray.length; i++) {
+      const byte = parseInt(hexString.substring(i * 2, i * 2 + 2), 16);
+      if (isNaN(byte)) {
+        throw new Error("Se encontr\xF3 un car\xE1cter hexadecimal inv\xE1lido durante el parseInt.");
+      }
+      byteArray[i] = byte;
+    }
+    return byteArray;
+  } catch (e) {
+    console.error("hexToBytes: Error convirtiendo hex a bytes:", hexString, e);
+    return null;
+  }
+}
 
 // src/lib/ergo/types.ts
 import {
   parseDescriptor,
   opinionTypeFromDescriptor,
   typeRegistry,
-  REPUTATION_PROFILE_TYPE_ID
+  PROOF_DESCRIPTION_TYPE_ID
 } from "reputation-system/node";
 
 // src/lib/descriptors/file-source.descriptor
-var file_source_default = "tags: file-source, file source, download source\n\nA place where people can get a file. The object is the digest of the file, as the bytes of\nthe digest that the hash function in the content gives. A reader that has the digest of a\nfile asks for the boxes of this type with that object, and so it finds where to download the\nfile. The opinion is always positive: it says that the publisher found the file at this place.\n\nThe content is one source entry, as JSON text: a list with one list of six values. They are\nthe id of the hash function (the hash of an empty input), the format of the content at the\nplace, the hash of the content at the place, the format of the raw file, the link, and a\nBoolean that says if the link is a manifest of chunks. A reader downloads the file from the\nlink, and it uses the file only if its digest is the object.\n\nAny publisher can publish a source of any file. A source does not need trust: a false source\ncosts the reader one download. The weight of the box and the reputation of the publisher help\na reader to select which sources to try first. The owner of the box can make it again with\nanother source. For this reason, the application publishes these boxes not locked, on a\nledger whose protocol can lock a box. The type does not say this: the publisher selects the\nlock for each box, and an opinion that a node signs off the chain has no lock. A reader can use\nthese sources to get the content of opinions of other types, when they give the digest of the\ncontent and not the content.\n\n=== formal\nabout=a place where a file can be downloaded: the publisher found the file with this digest at the link of the content\nclass=opinion-type\ncontent=one source entry, as UTF-8 JSON text: [[hash function id, content format, content hash, raw format, link, chunked]]; the five first values are text and the last one is a Boolean; chunked is true if the link is a manifest of chunk links\nname=file-source\nobject=the bytes of the digest of the raw file, as the hash function of the content gives it\npositive=always true\nreader=a reader uses the file at the link only if the digest of its bytes is the object\n";
-
-// src/lib/descriptors/invalid-file-source.descriptor
-var invalid_file_source_default = "tags: invalid-file-source, invalid source, fake source\n\nAn opinion that a file-source is false or wrong: the file at its link does not have the\ndigest that the source says, or it is not the file. The object is the id of the box of the\nfile-source. The content is empty.\n\nThe opinion is always negative: it says that the source is not valid. A reader counts these\nopinions for each source. The weight of the box and the reputation of the publisher help it to\ndecide if it shows the source. A reader that can check the file itself needs no trust: it\ndownloads the file and calculates its digest.\n\n=== formal\nabout=a file-source is not valid: the file at its link does not have the digest that it says\nclass=opinion-type\ncontent=empty\nname=invalid-file-source\nobject=the 32 bytes of the id of the box of the file-source that the opinion is about\npositive=always false\nreader=a reader counts the opinions of this type for each source, and it can check the file itself\n";
+var file_source_default = 'tags: file-source, file source, download source\n\nA place where people can get a file. The object is the id of the file: Hash.type then\nHash.value of the bytes of the file, with any hash. A reader that has the id of a file\nasks for the opinions of this type with that object, and so it finds where to download\nthe file.\n\nThe content is a JSON object in the canonical form of RFC 8785, with three members:\n\n- file: the object, in base 16.\n- link: a URI (RFC 3986).\n- manifest: true or false. If it is false, the link gives the bytes of the file. If it is\n  true, the link gives a text with one URI on each line, and the bytes of the file are\n  the bytes of each URI of the text, in the order of the lines.\n\nA reader uses the bytes only if their id is the object.\n\nExample of a content (the id is shorter here than in a real content):\n\n{"file":"0e57...a3f8c2d1...","link":"https://example.org/f.bin","manifest":false}\n\nThe content holds the object, so the id of the opinion (the concept opinion-id) gives the\nfile and the place together. A positive opinion says that the publisher found the file at\nthis place. A negative opinion with the same content says that this place does not give\nthe file: the bytes are not the file, or the link gives no bytes. A negative opinion\nreplaces the type invalid-file-source, whose object was the id of a box.\n\nAny publisher can publish a source of any file. A source does not need trust: a false\nsource costs the reader one download. The weight of the opinions and the reputation of\ntheir publishers help a reader to select which sources to try first.\n\nA reader can use these sources to get the content of an opinion of another type when its\nbox holds the digest of the content and not the content (the mode id): the id of the\ncontent is the type of blake2b-256 then that digest.\n\nThe type does not depend on a ledger. The owner of a box can make it again with another\nsource, so the application publishes these boxes not locked, on a ledger whose protocol\ncan lock a box. The publisher selects the lock for each box: it is not a part of the type.\n\n=== formal\nabout=a place where a file can be downloaded: positive, the publisher found the file whose id is the object at the place that the content gives; negative, with the same content, that place does not give that file\nclass=0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:2fa35594ec265ba309faa3a60dd83442646a2fc9c0300650eef442fd0d6365e2\ncontent=the bytes that section 3.2 of the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:42dbcfb2b2c461e85555fac95eb9fe8459c69af388780b625ab98981cb735f0d gives for one JSON value (the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:f09a6cffec194529f501fb332784d4dd49e50b1f06443691f01a92bcdb191594), in the characters of the concept 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:7c49d47cd0e6c95f4ad7101fb98ef1ba156502a2e17aa5085feacc5f25df44cb, with no other byte; the value is an object (section 4 of the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:f09a6cffec194529f501fb332784d4dd49e50b1f06443691f01a92bcdb191594) with only the members file, link and manifest, each one time; in each object of the value, no name is two times; no string has a code point from D800 to DFFF in base 16 that is not one of a pair (section 8.2 of the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:f09a6cffec194529f501fb332784d4dd49e50b1f06443691f01a92bcdb191594)\ncontent.file=a string: the object, in the digits 0 to 9 and the letters a to f, two characters for each byte, in the order of the bytes, the high 4 bits first\ncontent.link=a string whose value is a URI (section 3 of the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:0f18b3ec0dce964ec53cc9a4554b9c7005c97845d76cf9dc93c8b48ad505592e); a reader gets bytes from it with the protocol that its scheme names\ncontent.manifest=true or false (section 3 of the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:f09a6cffec194529f501fb332784d4dd49e50b1f06443691f01a92bcdb191594); false, the link gives the bytes of the file; true, the link gives the bytes, in the characters of the concept 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:7c49d47cd0e6c95f4ad7101fb98ef1ba156502a2e17aa5085feacc5f25df44cb, of a text with one URI (section 3 of the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:0f18b3ec0dce964ec53cc9a4554b9c7005c97845d76cf9dc93c8b48ad505592e) on each line, and one byte 10 between two lines; a reader removes the bytes 9, 13 and 32 at the start and at the end of each line, and does not use a line that has no other byte; the bytes of the file are the bytes that each URI of the text gives, in the order of the lines, with no other byte\nid=0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:c7324014759a1dace8a020afef55965ba6902700dc0516e7ed6e8d29016b76c1\nname=file-source\nobject=Hash.type then Hash.value of the bytes of the file, with no other byte: Hash.value is the digest of those bytes with the hash whose type is Hash.type, and the two have the same length\nreader=a reader uses the bytes that the place gives only if Hash.type then Hash.value of these bytes, with the hash whose type is the Hash.type of the object, is the object; a reader does not use an opinion whose member file is not the object\n';
 
 // src/lib/descriptors/unavailable-source.descriptor
-var unavailable_source_default = "tags: unavailable-source, unavailable link, dead link\n\nAn opinion that a link does not give a file now: the server does not answer, or it does not\nhave the file. The object is the link, as UTF-8 text. The content is empty.\n\nThe opinion is always negative: it says that the link is not available. The reason can be a\nshort fault, so a reader uses the number of these opinions and their dates, and not only one\nopinion. A link can be available again later. A reader that can try the link itself needs no\ntrust.\n\n=== formal\nabout=a link does not give a file now\nclass=opinion-type\ncontent=empty\nname=unavailable-source\nobject=the UTF-8 bytes of the link that is not available\npositive=always false\nreader=a reader counts the opinions of this type and their dates for each link, and it can try the link itself\n";
+var unavailable_source_default = "tags: unavailable-source, unavailable link, dead link\n\nAn opinion that a URI does not give bytes now: the server does not answer, or it does not\nhave the file. The object is the URI, as UTF-8 text. The content is empty.\n\nThe opinion is always negative: it says that the URI is not available. The cause can be a\nshort fault, so a reader uses the number of these opinions and their times, and not only\none opinion. A URI can be available again later. A reader that can try the URI itself\nneeds no trust.\n\nA negative opinion of the type file-source says a different thing: that a place does not\ngive one file. This type is about the URI, for all files.\n\n=== formal\nabout=the URI of the object gives no bytes now: the server does not answer, or it does not give the bytes\nclass=0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:2fa35594ec265ba309faa3a60dd83442646a2fc9c0300650eef442fd0d6365e2\ncontent=empty\nname=unavailable-source\nobject=the bytes, in the characters of the concept 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:7c49d47cd0e6c95f4ad7101fb98ef1ba156502a2e17aa5085feacc5f25df44cb, of a URI (section 3 of the document 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:0f18b3ec0dce964ec53cc9a4554b9c7005c97845d76cf9dc93c8b48ad505592e), with no other byte\npositive=always false\nreader=a reader counts the opinions of this type and their times for each URI, and it can try the URI itself\n";
 
-// src/lib/descriptors/source-profile-opinion.descriptor
-var source_profile_opinion_default = "tags: source-profile-opinion, profile opinion, trust\n\nAn opinion of a profile about another profile in the source application: it trusts that\nprofile or it does not. The object is the id of the proof token of the profile that the\nopinion is about: the 32 bytes of the id. The content is empty.\n\nA positive opinion says that the sources that the other profile publishes are good. A negative\nopinion says that they are not. A reader that computes the trust in a profile counts these\nopinions with the weight of each box and with the trust that it has in the author. The reader\ndecides how many levels it follows, so a loop of profiles does not make it run for ever.\n\n=== formal\nabout=trust in another profile as a publisher of sources: positive, it trusts it; negative, it does not\nclass=opinion-type\ncontent=empty\nname=source-profile-opinion\nobject=the 32 bytes of the id of the proof token of the profile that the opinion is about\nreader=a reader that follows the object limits the number of levels that it follows, and it does not follow the id of its own proof token\n";
+// src/lib/descriptors/source-proof-opinion.descriptor
+var source_proof_opinion_default = "tags: source-proof-opinion, proof opinion, profile opinion, trust\n\nAn opinion of a reputation proof about another reputation proof in the source\napplication: it trusts the sources that the other proof publishes, or it does not. The\nobject is the id of the other proof (the concept reputation-proof-id). The content is\nempty.\n\nA positive opinion says that the opinions of the type file-source of the other proof are\ncorrect. A negative opinion says that they are not. A reader that calculates the trust in\na proof counts these opinions with the weight of each one and with the trust that it has\nin their publishers. The reader decides how many levels it follows, so a loop of proofs\ndoes not make it run for ever.\n\nThe line object has the id of the concept reputation-proof-id as its full value, so a\nreader that follows the proofs (as for the type proof-by-token) finds this type too.\n\n=== formal\nabout=trust in another reputation proof as a publisher of opinions of the type 0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:c196dcdfc1453774501fa332e505e9cbbf1613e39aba9335ebf5991bb9458f2c: positive, its opinions of that type are correct; negative, they are not\nclass=0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:2fa35594ec265ba309faa3a60dd83442646a2fc9c0300650eef442fd0d6365e2\ncontent=empty\nname=source-proof-opinion\nobject=0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8:a2192d9df53d57dca7f16d8225369e24c2d43d4f4b31835ab92bc7c7cd0132d4\nreader=a reader that follows the object limits the number of levels that it follows, and does not follow the id of its own proof\n";
 
 // src/lib/ergo/types.ts
 var fileSource = parseDescriptor(file_source_default);
-var invalidFileSource = parseDescriptor(invalid_file_source_default);
 var unavailableSource = parseDescriptor(unavailable_source_default);
-var profileOpinion = parseDescriptor(source_profile_opinion_default);
-var PROFILE_TYPE_ID = REPUTATION_PROFILE_TYPE_ID;
+var sourceProofOpinion = parseDescriptor(source_proof_opinion_default);
 var FILE_SOURCE_TYPE_ID = fileSource.digest;
-var INVALID_FILE_SOURCE_TYPE_ID = invalidFileSource.digest;
 var UNAVAILABLE_SOURCE_TYPE_ID = unavailableSource.digest;
-var PROFILE_OPINION_TYPE_ID = profileOpinion.digest;
-var SOURCE_TYPES = [fileSource, invalidFileSource, unavailableSource, profileOpinion].map(
+var SOURCE_PROOF_OPINION_TYPE_ID = sourceProofOpinion.digest;
+var SOURCE_TYPES = [fileSource, unavailableSource, sourceProofOpinion].map(
   (d) => opinionTypeFromDescriptor(d)
 );
 function sourceTypes() {
@@ -1119,266 +1083,13 @@ var default_explorer_uri = network_id == "mainnet" ? "https://api.ergoplatform.c
 var default_web_tx = network_id == "mainnet" ? "https://sigmaspace.io/en/transaction/" : "https://testnet.ergoplatform.com/transactions/";
 var default_web_addr = network_id == "mainnet" ? "https://sigmaspace.io/en/address/" : "https://testnet.ergoplatform.com/addresses/";
 var default_web_tkn = network_id == "mainnet" ? "https://sigmaspace.io/en/token/" : "https://testnet.ergoplatform.com/tokens/";
-var PROFILE_TOTAL_SUPPLY = 99999999;
-
-// mcp/_stubs/dompurify.mjs
-var DOMPurify = { sanitize: (input) => input };
-var dompurify_default = DOMPurify;
-var sanitize = DOMPurify.sanitize;
+var PROOF_TOTAL_SUPPLY = 99999999;
 
 // src/lib/ergo/object.ts
 import "reputation-system/node";
 
 // src/lib/ergo/sourceFetch.ts
-import { getTimestampFromBlockId, searchBoxes, parseR6 } from "reputation-system/node";
-function isUnlockedInline(box) {
-  const r6 = parseR6(box.additionalRegisters.R6?.serializedValue);
-  return r6 !== null && r6.locked === false && r6.id === false;
-}
-function parseR9Content(box) {
-  let rawContent = "[Unreadable Content]";
-  try {
-    const rawValue = box.additionalRegisters.R9?.renderedValue;
-    if (rawValue) {
-      rawContent = hexToUtf8(rawValue) ?? "[Empty Content]";
-      rawContent = dompurify_default.sanitize(rawContent);
-    }
-  } catch (e) {
-    console.warn(`Error decoding R9 for box ${box.boxId}`, e);
-    rawContent = "";
-  }
-  return { source: deserializeSourceEntry(rawContent) };
-}
-async function fetchFileSourcesByHash(fileHash, explorerUri) {
-  console.log("Fetching file sources for hash:", fileHash);
-  const generator = searchBoxes(explorerUri, void 0, FILE_SOURCE_TYPE_ID, fileHash, void 0, void 0, void 0, void 0, void 0, void 0);
-  const boxes = await collectBoxes(generator);
-  const sources = [];
-  console.log(`Found ${boxes.length} boxes for file hash ${fileHash}`);
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    if (!isUnlockedInline(box))
-      continue;
-    if (!box.additionalRegisters.R9?.renderedValue)
-      continue;
-    const { source: sourceEntry } = parseR9Content(box);
-    const hashFunctionId = sourceEntry.hashFunctionId || "";
-    const source = {
-      id: box.boxId,
-      fileHash,
-      hashFunctionId,
-      source: sourceEntry,
-      ownerTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      isLocked: false,
-      transactionId: box.transactionId
-    };
-    sources.push(source);
-  }
-  sources.sort((a, b) => b.timestamp - a.timestamp);
-  console.log(`Returning ${sources.length} valid sources for file hash ${fileHash}`);
-  return sources;
-}
-async function fetchInvalidFileSources(sourceBoxId, explorerUri) {
-  console.log("Fetching invalidations for source:", sourceBoxId);
-  const generator = searchBoxes(explorerUri, void 0, INVALID_FILE_SOURCE_TYPE_ID, sourceBoxId, void 0, void 0, void 0, void 0, void 0, void 0);
-  const boxes = await collectBoxes(generator);
-  const invalidations = [];
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    const invalidation = {
-      id: box.boxId,
-      targetBoxId: sourceBoxId,
-      authorTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      transactionId: box.transactionId
-    };
-    invalidations.push(invalidation);
-  }
-  return invalidations;
-}
-async function fetchUnavailableSources(sourceUrl, explorerUri) {
-  console.log("Fetching unavailabilities for URL:", sourceUrl);
-  const generator = searchBoxes(explorerUri, void 0, UNAVAILABLE_SOURCE_TYPE_ID, sourceUrl, void 0, void 0, void 0, void 0, void 0, void 0);
-  const boxes = await collectBoxes(generator);
-  const unavailabilities = [];
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    const unavailability = {
-      id: box.boxId,
-      sourceUrl,
-      authorTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      transactionId: box.transactionId
-    };
-    unavailabilities.push(unavailability);
-  }
-  return unavailabilities;
-}
-async function fetchProfileOpinions(profileTokenId, explorerUri) {
-  console.log("Fetching profile opinions for:", profileTokenId);
-  const generator = searchBoxes(explorerUri, void 0, PROFILE_OPINION_TYPE_ID, profileTokenId, void 0, void 0, void 0, void 0, void 0, void 0);
-  const boxes = await collectBoxes(generator);
-  const opinions = [];
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    if (parseR6(box.additionalRegisters.R6?.serializedValue)?.locked === false)
-      continue;
-    const opinion = {
-      id: box.boxId,
-      targetProfileTokenId: profileTokenId,
-      isTrusted: box.additionalRegisters.R8?.renderedValue === "true",
-      authorTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      transactionId: box.transactionId
-    };
-    opinions.push(opinion);
-  }
-  return opinions;
-}
-async function fetchFileSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
-  console.log("Fetching file sources for profile:", profileTokenId);
-  const generator = searchBoxes(explorerUri, profileTokenId, FILE_SOURCE_TYPE_ID, void 0, void 0, void 0, void 0, void 0, limit, void 0);
-  const boxes = await collectBoxes(generator);
-  const sources = [];
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    if (!isUnlockedInline(box))
-      continue;
-    if (!box.additionalRegisters.R9?.renderedValue)
-      continue;
-    let fileHash = "[Unknown]";
-    try {
-      const rawR5 = box.additionalRegisters.R5?.renderedValue;
-      if (rawR5) {
-        fileHash = rawR5;
-      }
-    } catch (e) {
-      console.warn(`Error decoding R5 for box ${box.boxId}`, e);
-    }
-    const { source: sourceEntry } = parseR9Content(box);
-    const hashFunctionId = sourceEntry.hashFunctionId || "";
-    const source = {
-      id: box.boxId,
-      fileHash,
-      hashFunctionId,
-      source: sourceEntry,
-      ownerTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      isLocked: false,
-      transactionId: box.transactionId
-    };
-    sources.push(source);
-  }
-  sources.sort((a, b) => b.timestamp - a.timestamp);
-  return sources;
-}
-async function fetchInvalidFileSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
-  console.log("Fetching invalidations by profile:", profileTokenId);
-  const generator = searchBoxes(explorerUri, profileTokenId, INVALID_FILE_SOURCE_TYPE_ID, void 0, void 0, void 0, void 0, void 0, limit, void 0);
-  const boxes = await collectBoxes(generator);
-  const invalidations = [];
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    invalidations.push({
-      id: box.boxId,
-      targetBoxId: hexToUtf8(box.additionalRegisters.R5?.renderedValue || "") || "",
-      authorTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      transactionId: box.transactionId
-    });
-  }
-  return invalidations;
-}
-async function fetchUnavailableSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
-  console.log("Fetching unavailabilities by profile:", profileTokenId);
-  const generator = searchBoxes(explorerUri, profileTokenId, UNAVAILABLE_SOURCE_TYPE_ID, void 0, void 0, void 0, void 0, void 0, limit, void 0);
-  const boxes = await collectBoxes(generator);
-  const unavailabilities = [];
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    unavailabilities.push({
-      id: box.boxId,
-      sourceUrl: hexToUtf8(box.additionalRegisters.R5?.renderedValue || "") || "",
-      authorTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      transactionId: box.transactionId
-    });
-  }
-  return unavailabilities;
-}
-async function fetchProfileOpinionsByAuthor(authorTokenId, explorerUri) {
-  console.log("Fetching profile opinions by author:", authorTokenId);
-  const generator = searchBoxes(explorerUri, authorTokenId, PROFILE_OPINION_TYPE_ID, void 0, void 0, void 0, void 0, void 0, void 0, void 0);
-  const boxes = await collectBoxes(generator);
-  const opinions = [];
-  for (const box of boxes) {
-    if (!box.assets?.length)
-      continue;
-    opinions.push({
-      id: box.boxId,
-      targetProfileTokenId: hexToUtf8(box.additionalRegisters.R5?.renderedValue || "") || "",
-      isTrusted: box.additionalRegisters.R8?.renderedValue === "true",
-      authorTokenId: box.assets[0].tokenId,
-      reputationAmount: Number(box.assets[0].amount),
-      timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-      transactionId: box.transactionId
-    });
-  }
-  return opinions;
-}
-async function searchByHash(fileHash, explorerUri) {
-  const sources = await fetchFileSourcesByHash(fileHash, explorerUri);
-  const invalidations = {};
-  const unavailabilities = {};
-  for (const source of sources) {
-    const invs = await fetchInvalidFileSources(source.id, explorerUri);
-    if (invs.length > 0)
-      invalidations[source.id] = invs;
-    const url = source.source?.urlLink;
-    if (url && !unavailabilities[url]) {
-      const unavs = await fetchUnavailableSources(url, explorerUri);
-      if (unavs.length > 0)
-        unavailabilities[url] = unavs;
-    }
-  }
-  return { sources, invalidations, unavailabilities };
-}
-async function loadProfileData(profileTokenId, explorerUri) {
-  const sources = await fetchFileSourcesByProfile(profileTokenId, 50, explorerUri);
-  const invalidations = await fetchInvalidFileSourcesByProfile(profileTokenId, 50, explorerUri);
-  const unavailabilities = await fetchUnavailableSourcesByProfile(profileTokenId, 50, explorerUri);
-  const opinions = await fetchProfileOpinions(profileTokenId, explorerUri);
-  const opinionsGiven = await fetchProfileOpinionsByAuthor(profileTokenId, explorerUri);
-  return {
-    sources,
-    invalidations,
-    unavailabilities,
-    opinions,
-    opinionsGiven
-  };
-}
-async function collectBoxes(generator) {
-  const boxes = [];
-  for await (const batch of generator) {
-    boxes.push(...batch);
-  }
-  return boxes;
-}
+import { getTimestampFromBlockId, searchBoxes, parseR6, opinionId } from "reputation-system/node";
 
 // node_modules/@noble/hashes/esm/sha3.js
 var _0n = BigInt(0);
@@ -1562,6 +1273,108 @@ var gen = (suffix, blockLen, outputLen) => createHasher(() => new Keccak(blockLe
 var sha3_256 = /* @__PURE__ */ (() => gen(6, 136, 256 / 8))();
 var keccak_256 = /* @__PURE__ */ (() => gen(1, 136, 256 / 8))();
 
+// src/lib/ergo/fileSourceContent.ts
+function fileIdToBytes({ hashTypeId, digest }) {
+  const type = hexToBytes(hashTypeId.trim());
+  const value = hexToBytes(digest.trim());
+  if (!type || !value || type.length === 0) {
+    throw new Error("The id of a file is the hash type and the digest, both in base 16.");
+  }
+  if (type.length !== value.length) {
+    throw new Error(
+      `The hash type and the digest of a file must have the same length (${type.length} and ${value.length} bytes).`
+    );
+  }
+  const object = new Uint8Array(type.length + value.length);
+  object.set(type, 0);
+  object.set(value, type.length);
+  return object;
+}
+function fileIdFromBytes(object) {
+  if (object.length === 0 || object.length % 2 !== 0)
+    return null;
+  const half = object.length / 2;
+  return {
+    hashTypeId: uint8ArrayToHex(object.slice(0, half)),
+    digest: uint8ArrayToHex(object.slice(half))
+  };
+}
+function canonicalize(value) {
+  if (value === null || typeof value === "boolean" || typeof value === "string") {
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value))
+      throw new Error("A JSON number must be finite.");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalize).join(",")}]`;
+  }
+  if (typeof value === "object") {
+    const record = value;
+    const members = Object.keys(record).sort().map((name) => `${JSON.stringify(name)}:${canonicalize(record[name])}`);
+    return `{${members.join(",")}}`;
+  }
+  throw new Error(`A ${typeof value} is not a JSON value.`);
+}
+function hasLoneSurrogate(text) {
+  return /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text);
+}
+function isUri(text) {
+  return /^[A-Za-z][A-Za-z0-9+.\-]*:[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]*$/.test(text) && !/%(?![0-9A-Fa-f]{2})/.test(text);
+}
+function encodeFileSourceContent(file, link, manifest) {
+  if (!isUri(link))
+    throw new Error(`The link is not a URI (RFC 3986): ${link}`);
+  const content = { file: uint8ArrayToHex(file), link, manifest };
+  return new TextEncoder().encode(canonicalize(content));
+}
+function decodeFileSourceContent(bytes) {
+  let text;
+  let value;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    return null;
+  const content = value;
+  if (Object.keys(content).sort().join(",") !== "file,link,manifest")
+    return null;
+  const { file, link, manifest } = content;
+  if (typeof file !== "string" || !/^([0-9a-f]{2})+$/.test(file))
+    return null;
+  if (typeof link !== "string" || !isUri(link) || hasLoneSurrogate(link))
+    return null;
+  if (typeof manifest !== "boolean")
+    return null;
+  if (canonicalize(content) !== text)
+    return null;
+  return { file, link, manifest };
+}
+function manifestLinks(manifest) {
+  const links = [];
+  const isBlank = (b) => b === 9 || b === 13 || b === 32;
+  let start = 0;
+  for (let i = 0; i <= manifest.length; i++) {
+    if (i < manifest.length && manifest[i] !== 10)
+      continue;
+    let a = start;
+    let b = i;
+    while (a < b && isBlank(manifest[a]))
+      a++;
+    while (b > a && isBlank(manifest[b - 1]))
+      b--;
+    if (b > a)
+      links.push(new TextDecoder().decode(manifest.slice(a, b)));
+    start = i + 1;
+  }
+  return links;
+}
+
 // src/lib/ergo/hashUtils.ts
 var HASH_ALGORITHM_IDS = {
   sha3_256: "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
@@ -1601,7 +1414,7 @@ var HASH_OPTIONS = [
   { label: "Custom", value: "__custom__" }
 ];
 var SEARCH_HASH_ALGORITHMS = HASH_ALGORITHMS;
-function uint8ArrayToHex(array) {
+function uint8ArrayToHex2(array) {
   return [...array].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 function getHashAlgorithmDefinition(algorithmId) {
@@ -1619,13 +1432,13 @@ function computeHash(data, algorithmId) {
   const definition = getHashAlgorithmDefinition(algorithmId);
   switch (definition?.key) {
     case "sha256":
-      return uint8ArrayToHex(sha2562(data));
+      return uint8ArrayToHex2(sha2562(data));
     case "sha3_256":
-      return uint8ArrayToHex(sha3_256(data));
+      return uint8ArrayToHex2(sha3_256(data));
     case "keccak256":
-      return uint8ArrayToHex(keccak_256(data));
+      return uint8ArrayToHex2(keccak_256(data));
     case "blake2b256":
-      return uint8ArrayToHex(blake2b2(data, { dkLen: 32 }));
+      return uint8ArrayToHex2(blake2b2(data, { dkLen: 32 }));
     default:
       return null;
   }
@@ -1647,8 +1460,8 @@ function validateHash(hash, algorithmId) {
       }
       break;
     case "blake2b256":
-      if (trimmed.length !== 64 && trimmed.length !== 128) {
-        return `Blake2b-256 hash must be 64 hex characters (256-bit) or 128 hex characters (512-bit). Got ${trimmed.length}.`;
+      if (trimmed.length !== 64) {
+        return `Blake2b-256 hash must be exactly 64 hex characters (256-bit). Got ${trimmed.length}.`;
       }
       break;
     case "__custom__":
@@ -1662,39 +1475,319 @@ function getAlgorithmLabel(algorithmId) {
   const found = getHashAlgorithmDefinition(algorithmId);
   return found ? found.label : algorithmId;
 }
+
+// src/lib/ergo/sourceFetch.ts
+function readFileSourceBox(box) {
+  if (!box.assets?.length)
+    return null;
+  const r6 = parseR6(box.additionalRegisters.R6?.serializedValue);
+  if (r6 === null || r6.id)
+    return null;
+  const object = hexToBytes(box.additionalRegisters.R5?.renderedValue);
+  const file = object && fileIdFromBytes(object);
+  const contentBytes = hexToBytes(box.additionalRegisters.R9?.renderedValue);
+  if (!object || !file || !contentBytes)
+    return null;
+  const content = decodeFileSourceContent(contentBytes);
+  if (!content || content.file !== uint8ArrayToHex(object))
+    return null;
+  return {
+    box,
+    positive: box.additionalRegisters.R8?.renderedValue === "true",
+    locked: r6.locked,
+    hashFunctionId: file.hashTypeId,
+    fileHash: file.digest,
+    content,
+    opinionId: uint8ArrayToHex(opinionId(contentBytes))
+  };
+}
+function timestampReader(explorerUri) {
+  const cache = /* @__PURE__ */ new Map();
+  return (blockId) => {
+    if (!cache.has(blockId))
+      cache.set(blockId, getTimestampFromBlockId(explorerUri, blockId));
+    return cache.get(blockId);
+  };
+}
+async function collectBoxes(generator) {
+  const boxes = [];
+  for await (const batch of generator) {
+    boxes.push(...batch);
+  }
+  return boxes;
+}
+async function searchFileSourceBoxes(explorerUri, options) {
+  const found = [];
+  for (const object of options.objects ?? [void 0]) {
+    const generator = searchBoxes(
+      explorerUri,
+      options.tokenId,
+      FILE_SOURCE_TYPE_ID,
+      object,
+      void 0,
+      options.positive,
+      void 0,
+      void 0,
+      options.limit
+    );
+    for (const box of await collectBoxes(generator)) {
+      const read = readFileSourceBox(box);
+      if (read && (options.positive === void 0 || read.positive === options.positive))
+        found.push(read);
+    }
+  }
+  return found;
+}
+function toFileSource(b, timestamp) {
+  return {
+    id: b.box.boxId,
+    fileHash: b.fileHash,
+    hashFunctionId: b.hashFunctionId,
+    opinionId: b.opinionId,
+    source: { link: b.content.link, manifest: b.content.manifest },
+    ownerTokenId: b.box.assets[0].tokenId,
+    reputationAmount: Number(b.box.assets[0].amount),
+    timestamp,
+    isLocked: b.locked,
+    transactionId: b.box.transactionId
+  };
+}
+function toDispute(b, timestamp) {
+  return {
+    id: b.box.boxId,
+    opinionId: b.opinionId,
+    fileHash: b.fileHash,
+    hashFunctionId: b.hashFunctionId,
+    source: { link: b.content.link, manifest: b.content.manifest },
+    authorTokenId: b.box.assets[0].tokenId,
+    reputationAmount: Number(b.box.assets[0].amount),
+    timestamp,
+    transactionId: b.box.transactionId
+  };
+}
+function objectsOf(fileHash, hashFunctionId) {
+  if (hashFunctionId) {
+    return [fileIdToBytes({ hashTypeId: normalizeHashAlgorithmId(hashFunctionId), digest: fileHash })];
+  }
+  return HASH_ALGORITHMS.filter(({ value }) => value.length === fileHash.trim().length).map(({ value }) => fileIdToBytes({ hashTypeId: value, digest: fileHash }));
+}
+async function fetchFileSourcesByHash(fileHash, explorerUri, hashFunctionId) {
+  const boxes = await searchFileSourceBoxes(explorerUri, {
+    objects: objectsOf(fileHash, hashFunctionId),
+    positive: true
+  });
+  const timestamp = timestampReader(explorerUri);
+  const sources = [];
+  for (const b of boxes)
+    sources.push(toFileSource(b, await timestamp(b.box.blockId)));
+  sources.sort((a, b) => b.timestamp - a.timestamp);
+  return sources;
+}
+async function fetchFileSourceDisputes(fileHash, explorerUri, hashFunctionId) {
+  const boxes = await searchFileSourceBoxes(explorerUri, {
+    objects: objectsOf(fileHash, hashFunctionId),
+    positive: false
+  });
+  const timestamp = timestampReader(explorerUri);
+  const disputes = [];
+  for (const b of boxes)
+    disputes.push(toDispute(b, await timestamp(b.box.blockId)));
+  return disputes;
+}
+async function fetchUnavailableSources(sourceUrl, explorerUri) {
+  if (!sourceUrl)
+    return [];
+  const generator = searchBoxes(
+    explorerUri,
+    void 0,
+    UNAVAILABLE_SOURCE_TYPE_ID,
+    new TextEncoder().encode(sourceUrl),
+    void 0,
+    false
+  );
+  const boxes = await collectBoxes(generator);
+  const timestamp = timestampReader(explorerUri);
+  const unavailabilities = [];
+  for (const box of boxes) {
+    if (!box.assets?.length)
+      continue;
+    unavailabilities.push({
+      id: box.boxId,
+      sourceUrl,
+      authorTokenId: box.assets[0].tokenId,
+      reputationAmount: Number(box.assets[0].amount),
+      timestamp: await timestamp(box.blockId),
+      transactionId: box.transactionId
+    });
+  }
+  return unavailabilities;
+}
+var PROOF_ID = /^[0-9a-fA-F]{64}$/;
+async function fetchProfileOpinions(profileTokenId, explorerUri) {
+  if (!PROOF_ID.test(profileTokenId))
+    return [];
+  const generator = searchBoxes(
+    explorerUri,
+    void 0,
+    SOURCE_PROOF_OPINION_TYPE_ID,
+    { hex: profileTokenId }
+  );
+  const boxes = await collectBoxes(generator);
+  const timestamp = timestampReader(explorerUri);
+  const opinions = [];
+  for (const box of boxes) {
+    if (!box.assets?.length)
+      continue;
+    opinions.push({
+      id: box.boxId,
+      targetProfileTokenId: profileTokenId.toLowerCase(),
+      isTrusted: box.additionalRegisters.R8?.renderedValue === "true",
+      authorTokenId: box.assets[0].tokenId,
+      reputationAmount: Number(box.assets[0].amount),
+      timestamp: await timestamp(box.blockId),
+      transactionId: box.transactionId
+    });
+  }
+  return opinions;
+}
+async function fetchFileSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
+  const boxes = await searchFileSourceBoxes(explorerUri, { tokenId: profileTokenId, positive: true, limit });
+  const timestamp = timestampReader(explorerUri);
+  const sources = [];
+  for (const b of boxes)
+    sources.push(toFileSource(b, await timestamp(b.box.blockId)));
+  sources.sort((a, b) => b.timestamp - a.timestamp);
+  return sources;
+}
+async function fetchFileSourceDisputesByProfile(profileTokenId, limit = 50, explorerUri) {
+  const boxes = await searchFileSourceBoxes(explorerUri, { tokenId: profileTokenId, positive: false, limit });
+  const timestamp = timestampReader(explorerUri);
+  const disputes = [];
+  for (const b of boxes)
+    disputes.push(toDispute(b, await timestamp(b.box.blockId)));
+  return disputes;
+}
+async function fetchUnavailableSourcesByProfile(profileTokenId, limit = 50, explorerUri) {
+  const generator = searchBoxes(
+    explorerUri,
+    profileTokenId,
+    UNAVAILABLE_SOURCE_TYPE_ID,
+    void 0,
+    void 0,
+    false,
+    void 0,
+    void 0,
+    limit
+  );
+  const boxes = await collectBoxes(generator);
+  const timestamp = timestampReader(explorerUri);
+  const unavailabilities = [];
+  for (const box of boxes) {
+    if (!box.assets?.length)
+      continue;
+    unavailabilities.push({
+      id: box.boxId,
+      sourceUrl: hexToUtf8(box.additionalRegisters.R5?.renderedValue || "") || "",
+      authorTokenId: box.assets[0].tokenId,
+      reputationAmount: Number(box.assets[0].amount),
+      timestamp: await timestamp(box.blockId),
+      transactionId: box.transactionId
+    });
+  }
+  return unavailabilities;
+}
+async function fetchProfileOpinionsByAuthor(authorTokenId, explorerUri) {
+  const generator = searchBoxes(explorerUri, authorTokenId, SOURCE_PROOF_OPINION_TYPE_ID);
+  const boxes = await collectBoxes(generator);
+  const timestamp = timestampReader(explorerUri);
+  const opinions = [];
+  for (const box of boxes) {
+    if (!box.assets?.length)
+      continue;
+    const target = box.additionalRegisters.R5?.renderedValue || "";
+    if (!PROOF_ID.test(target))
+      continue;
+    opinions.push({
+      id: box.boxId,
+      targetProfileTokenId: target.toLowerCase(),
+      isTrusted: box.additionalRegisters.R8?.renderedValue === "true",
+      authorTokenId: box.assets[0].tokenId,
+      reputationAmount: Number(box.assets[0].amount),
+      timestamp: await timestamp(box.blockId),
+      transactionId: box.transactionId
+    });
+  }
+  return opinions;
+}
+async function searchByHash(fileHash, explorerUri, hashFunctionId) {
+  const sources = await fetchFileSourcesByHash(fileHash, explorerUri, hashFunctionId);
+  const disputes = await fetchFileSourceDisputes(fileHash, explorerUri, hashFunctionId);
+  const invalidations = {};
+  const unavailabilities = {};
+  for (const source of sources) {
+    const invs = disputes.filter((d) => d.opinionId === source.opinionId);
+    if (invs.length > 0)
+      invalidations[source.id] = invs;
+    const url = source.source?.link;
+    if (url && !unavailabilities[url]) {
+      const unavs = await fetchUnavailableSources(url, explorerUri);
+      if (unavs.length > 0)
+        unavailabilities[url] = unavs;
+    }
+  }
+  return { sources, invalidations, unavailabilities };
+}
+async function loadProfileData(profileTokenId, explorerUri) {
+  const sources = await fetchFileSourcesByProfile(profileTokenId, 50, explorerUri);
+  const invalidations = await fetchFileSourceDisputesByProfile(profileTokenId, 50, explorerUri);
+  const unavailabilities = await fetchUnavailableSourcesByProfile(profileTokenId, 50, explorerUri);
+  const opinions = await fetchProfileOpinions(profileTokenId, explorerUri);
+  const opinionsGiven = await fetchProfileOpinionsByAuthor(profileTokenId, explorerUri);
+  return {
+    sources,
+    invalidations,
+    unavailabilities,
+    opinions,
+    opinionsGiven
+  };
+}
 export {
   FILE_SOURCE_TYPE_ID,
   HASH_ALGORITHMS,
+  HASH_ALGORITHM_IDS,
   HASH_OPTIONS,
-  INVALID_FILE_SOURCE_TYPE_ID,
-  PROFILE_OPINION_TYPE_ID,
-  PROFILE_TOTAL_SUPPLY,
-  PROFILE_TYPE_ID,
+  PROOF_DESCRIPTION_TYPE_ID,
+  PROOF_TOTAL_SUPPLY,
   SEARCH_HASH_ALGORITHMS,
+  SOURCE_PROOF_OPINION_TYPE_ID,
   SOURCE_TYPES,
   UNAVAILABLE_SOURCE_TYPE_ID,
   aggregateSourceScore,
   calculateProfileTrust,
   computeHash,
-  deserializeSourceEntry,
+  decodeFileSourceContent,
+  encodeFileSourceContent,
+  fetchFileSourceDisputes,
+  fetchFileSourceDisputesByProfile,
   fetchFileSourcesByHash,
   fetchFileSourcesByProfile,
-  fetchInvalidFileSources,
-  fetchInvalidFileSourcesByProfile,
   fetchProfileOpinions,
   fetchProfileOpinionsByAuthor,
   fetchUnavailableSources,
   fetchUnavailableSourcesByProfile,
+  fileIdFromBytes,
+  fileIdToBytes,
   getAlgorithmLabel,
   getAllUrls,
   getPrimaryUrl,
   groupByDownloadSource,
   groupByProfile,
   hexToUtf8,
+  isUri,
   loadProfileData,
+  manifestLinks,
   normalizeHashAlgorithmId,
   searchByHash,
-  serializeSourceEntry,
   sourceTypes,
   validateHash
 };

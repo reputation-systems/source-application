@@ -9,7 +9,7 @@
     import type {
         TimelineEvent,
         FileSource,
-        InvalidFileSource,
+        FileSourceDispute,
         UnavailableSource,
         ProfileOpinion,
     } from "$lib/ergo/sourceObject";
@@ -28,11 +28,11 @@
 
     // Data Props (CachedData maps)
     export let fileSources: CachedData<FileSource[]> = {};
-    export let invalidFileSources: CachedData<InvalidFileSource[]> = {};
+    export let invalidFileSources: CachedData<FileSourceDispute[]> = {};
     export let unavailableSources: CachedData<UnavailableSource[]> = {};
     export let profileOpinions: CachedData<ProfileOpinion[]> = {};
     export let profileOpinionsGiven: CachedData<ProfileOpinion[]> = {};
-    export let profileInvalidations: CachedData<InvalidFileSource[]> = {};
+    export let profileInvalidations: CachedData<FileSourceDispute[]> = {};
     export let profileUnavailabilities: CachedData<UnavailableSource[]> = {};
     export let isLoading: boolean = false;
 
@@ -140,11 +140,11 @@
         for (const inv of invalidations) {
             events.push({
                 timestamp: inv.timestamp,
-                type: "INVALID_FILE_SOURCE",
+                type: "FILE_SOURCE_DISPUTE",
                 label: `Marked a source as invalid`,
                 color: "#ef4444", // red-500
                 authorTokenId: activeProfileTokenId,
-                data: { sourceUrl: inv.targetBoxId }, // targetBoxId is used as label hint
+                data: { sourceUrl: inv.source.link },
             });
         }
 

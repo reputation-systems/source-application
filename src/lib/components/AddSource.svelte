@@ -8,6 +8,7 @@
     import { Textarea } from "$lib/components/ui/textarea";
     import { AlertTriangle } from "lucide-svelte";
     import { HASH_OPTIONS, normalizeHashAlgorithmId, validateHash } from "$lib/ergo/hashUtils";
+    import { isUri } from "$lib/ergo/fileSourceContent";
 
     export let hasProfile = false;
     export let profile: ReputationProof | null = null;
@@ -39,17 +40,18 @@
     async function handleAddSource() {
         if (!newFileHash.trim() || !newSourceUrl.trim()) return;
         if (fileHashValidationError) return;
+        if (!isUri(newSourceUrl.trim())) {
+            addError = "The source must be a URI (RFC 3986), for example https://example.com/file.zip";
+            return;
+        }
 
         isAddingSource = true;
         addError = null;
         try {
-            // Build a simple source entry with just the URL
+            // The link gives the bytes of the file (no manifest)
             const entry: SourceEntry = {
-                hashFunctionId: normalizeHashAlgorithmId(effectiveAlgorithm),
-                contentFormat: "",
-                contentHash: "",
-                rawFormat: "",
-                urlLink: newSourceUrl.trim()
+                link: newSourceUrl.trim(),
+                manifest: false
             };
 
             const tx = await addFileSource(
@@ -149,7 +151,7 @@
                 disabled={!hasProfile}
             />
             <p class="text-xs text-muted-foreground mt-1">
-                HTTP(S) URL, IPFS CID, Magnet link, or any download source.
+                HTTP(S) URL, ipfs:// URI, magnet: link, or any URI (RFC 3986) that gives the bytes of the file.
             </p>
         </div>
 

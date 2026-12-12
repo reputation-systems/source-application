@@ -7,6 +7,7 @@
 import { sha256 } from '@noble/hashes/sha256';
 import { sha3_256, keccak_256 } from '@noble/hashes/sha3';
 import { blake2b } from '@noble/hashes/blake2b';
+import { manifestLinks } from './fileSourceContent';
 
 /** Canonical algorithm IDs are defined as HASH(EMPTY_INPUT). */
 export const HASH_ALGORITHM_IDS = {
@@ -125,8 +126,9 @@ export function validateHash(hash: string, algorithmId: string): string | null {
             }
             break;
         case 'blake2b256':
-            if (trimmed.length !== 64 && trimmed.length !== 128) {
-                return `Blake2b-256 hash must be 64 hex characters (256-bit) or 128 hex characters (512-bit). Got ${trimmed.length}.`;
+            // Hash.type and Hash.value have the same length, and the id of blake2b-256 has 32 bytes.
+            if (trimmed.length !== 64) {
+                return `Blake2b-256 hash must be exactly 64 hex characters (256-bit). Got ${trimmed.length}.`;
             }
             break;
         case '__custom__':
@@ -150,20 +152,21 @@ export function getAlgorithmLabel(algorithmId: string): string {
 
 /**
  * Download content from a URL and compute its hash.
- * Supports chunked files (manifest-based): if isChunked is true,
- * the URL is treated as a manifest where each line is a chunk URL.
+ * Supports a manifest (the member `manifest` of a file-source): if `manifest` is true, the URL
+ * gives a text with one URI on each line, and the bytes of the file are the bytes of each URI
+ * in the order of the lines.
  *
- * @param url - The URL to fetch (or manifest URL if chunked)
+ * @param url - The URL to fetch (or the URL of the manifest)
  * @param algorithmId - Hash algorithm to use
- * @param isChunked - Whether this is a chunked manifest
- * @param onProgress - Optional progress callback (current, total) for chunked downloads
+ * @param manifest - Whether the URL gives a manifest
+ * @param onProgress - Optional progress callback (current, total) for the parts of a manifest
  * @returns hex hash string
  * @throws if algorithm is custom/unknown, fetch fails, etc.
  */
 export async function downloadAndHash(
     url: string,
     algorithmId: string,
-    isChunked: boolean = false,
+    manifest: boolean = false,
     onProgress?: (current: number, total: number) => void
 ): Promise<string> {
     const normalizedAlgorithmId = normalizeHashAlgorithmId(algorithmId);
@@ -173,44 +176,42 @@ export async function downloadAndHash(
 
     let data: Uint8Array;
 
-    if (isChunked) {
-        // Fetch manifest
+    if (manifest) {
+        // Fetch the manifest
         const manifestResponse = await fetch(url);
         if (!manifestResponse.ok) {
             throw new Error(`Failed to fetch manifest: ${manifestResponse.statusText}`);
         }
-        const manifestText = await manifestResponse.text();
-        const chunkUrls = manifestText.trim().split('\n').filter(line => line.trim() !== '');
+        const partUrls = manifestLinks(new Uint8Array(await manifestResponse.arrayBuffer()));
 
-        if (chunkUrls.length === 0) {
-            throw new Error('Manifest is empty — no chunk URLs found');
+        if (partUrls.length === 0) {
+            throw new Error('Manifest is empty — no URIs found');
         }
 
-        // Download all chunks in order
-        const chunks: Uint8Array[] = [];
+        // Download all the parts in order
+        const parts: Uint8Array[] = [];
         let totalSize = 0;
 
-        for (let i = 0; i < chunkUrls.length; i++) {
-            if (onProgress) onProgress(i, chunkUrls.length);
+        for (let i = 0; i < partUrls.length; i++) {
+            if (onProgress) onProgress(i, partUrls.length);
 
-            const chunkResponse = await fetch(chunkUrls[i].trim());
-            if (!chunkResponse.ok) {
-                throw new Error(`Failed to fetch chunk ${i + 1}/${chunkUrls.length}: ${chunkResponse.statusText}`);
+            const partResponse = await fetch(partUrls[i]);
+            if (!partResponse.ok) {
+                throw new Error(`Failed to fetch part ${i + 1}/${partUrls.length}: ${partResponse.statusText}`);
             }
-            const chunkBuffer = await chunkResponse.arrayBuffer();
-            const chunkBytes = new Uint8Array(chunkBuffer);
-            chunks.push(chunkBytes);
-            totalSize += chunkBytes.length;
+            const partBytes = new Uint8Array(await partResponse.arrayBuffer());
+            parts.push(partBytes);
+            totalSize += partBytes.length;
         }
 
-        if (onProgress) onProgress(chunkUrls.length, chunkUrls.length);
+        if (onProgress) onProgress(partUrls.length, partUrls.length);
 
-        // Concatenate all chunks
+        // Concatenate all the parts
         data = new Uint8Array(totalSize);
         let offset = 0;
-        for (const chunk of chunks) {
-            data.set(chunk, offset);
-            offset += chunk.length;
+        for (const part of parts) {
+            data.set(part, offset);
+            offset += part.length;
         }
     } else {
         const response = await fetch(url);

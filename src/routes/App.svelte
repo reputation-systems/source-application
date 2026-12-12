@@ -30,7 +30,7 @@
 	import { User, Settings, Search, Plus, UserPlus } from "lucide-svelte";
 	import { get, writable } from "svelte/store";
 	import SettingsModal from "$lib/components/SettingsModal.svelte";
-	import { fetchAllUserProfiles, convertToRPBox, parseR6 } from "reputation-system";
+	import { fetchAllUserProofs, convertToRPBox, parseR6 } from "reputation-system";
 	import { sourceTypes } from "$lib/ergo/types";
 	import type { OpinionType, ApiBox } from "reputation-system";
 	import { createProfileBox } from "$lib/ergo/sourceStore";
@@ -335,7 +335,7 @@
 
 			// First try the library's standard profile detection
 			// Pass empty array to accept any profile type (JUDGE, PROFILE, etc.)
-			const proofs = await fetchAllUserProfiles(
+			const proofs = await fetchAllUserProofs(
 				get(explorer_uri),
 				null,
 				[],
@@ -433,12 +433,13 @@
 
 	// --- Centralized State Actions ---
 
-	async function handleSearch(hash: string, _algorithm?: string) {
+	async function handleSearch(hash: string, algorithm?: string) {
 		if (!hash) return;
 		isLoading.set(true);
 		currentSearchHash.set(hash);
 		try {
-			const result = await searchByHash(hash, get(explorer_uri));
+			// The id of a file is the hash function and the digest: without the algorithm, all the known ones
+			const result = await searchByHash(hash, get(explorer_uri), algorithm || undefined);
 
 			fileSources.update((s) => ({
 				...s,

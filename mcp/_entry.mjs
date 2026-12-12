@@ -11,24 +11,32 @@
  * re-implementation — every symbol below is the real `src` function/constant.
  */
 
-// Reads (Explorer box queries + R9 parsing) — src/lib/ergo/sourceFetch.ts
+// Reads (Explorer box queries + content parsing) — src/lib/ergo/sourceFetch.ts
 export {
   fetchFileSourcesByHash,
-  fetchInvalidFileSources,
+  fetchFileSourceDisputes,
   fetchUnavailableSources,
   fetchProfileOpinions,
   fetchFileSourcesByProfile,
-  fetchInvalidFileSourcesByProfile,
+  fetchFileSourceDisputesByProfile,
   fetchUnavailableSourcesByProfile,
   fetchProfileOpinionsByAuthor,
   searchByHash,
   loadProfileData
 } from '../src/lib/ergo/sourceFetch.ts';
 
-// Pure helpers + R9 (de)serialization + types — src/lib/ergo/sourceObject.ts
+// The object and the content of a file-source (RFC 8785) — src/lib/ergo/fileSourceContent.ts
 export {
-  serializeSourceEntry,
-  deserializeSourceEntry,
+  fileIdToBytes,
+  fileIdFromBytes,
+  encodeFileSourceContent,
+  decodeFileSourceContent,
+  manifestLinks,
+  isUri
+} from '../src/lib/ergo/fileSourceContent.ts';
+
+// Pure helpers + types — src/lib/ergo/sourceObject.ts
+export {
   getPrimaryUrl,
   getAllUrls,
   groupByDownloadSource,
@@ -39,12 +47,11 @@ export {
 
 // Type ids (digests of the formals) + supply — src/lib/ergo/envs.ts
 export {
-  PROFILE_TYPE_ID,
-  PROFILE_TOTAL_SUPPLY,
+  PROOF_DESCRIPTION_TYPE_ID,
+  PROOF_TOTAL_SUPPLY,
   FILE_SOURCE_TYPE_ID,
-  INVALID_FILE_SOURCE_TYPE_ID,
   UNAVAILABLE_SOURCE_TYPE_ID,
-  PROFILE_OPINION_TYPE_ID
+  SOURCE_PROOF_OPINION_TYPE_ID
 } from '../src/lib/ergo/envs.ts';
 
 // The opinion types of the source application (descriptors in src/lib/descriptors) — src/lib/ergo/types.ts
@@ -52,6 +59,7 @@ export { SOURCE_TYPES, sourceTypes } from '../src/lib/ergo/types.ts';
 
 // Hash helpers — src/lib/ergo/hashUtils.ts
 export {
+  HASH_ALGORITHM_IDS,
   HASH_ALGORITHMS,
   HASH_OPTIONS,
   SEARCH_HASH_ALGORITHMS,

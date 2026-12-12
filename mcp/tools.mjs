@@ -15,17 +15,25 @@ import { signerMode, EXPLORER_API } from './lib.mjs';
 
 const sourceEntrySchema = {
   type: 'object',
-  description: 'A single source entry (the R9 payload of a FILE_SOURCE box).',
+  description: 'The place of a file-source: the content of its opinion has the members file, link and manifest (RFC 8785); the member file is the object.',
   properties: {
-    hashFunctionId: { type: 'string', description: 'Hash function identifier, HASH(EMPTY_INPUT).' },
-    contentFormat: { type: 'string', description: 'Content file format (e.g. ".tar.gz") or a format box id.' },
-    contentHash: { type: 'string', description: 'Hash of the content at the URL.' },
-    rawFormat: { type: 'string', description: 'Raw (uncompressed) file format or a format box id.' },
-    urlLink: { type: 'string', description: 'The download URL.' },
-    isChunked: { type: 'boolean', description: 'If true, urlLink points to a manifest of chunk URLs.' }
+    link: { type: 'string', description: 'A URI (RFC 3986) that gives the bytes of the file.' },
+    manifest: { type: 'boolean', description: 'If true, the link gives a text with one URI on each line, and the bytes of the file are the bytes of each URI in order. Default false.' }
   },
-  required: ['urlLink'],
+  required: ['link'],
   additionalProperties: false
+};
+
+const hashFunctionIdSchema = {
+  type: 'string',
+  description: 'Hash.type of the id of the file: the id of the hash function, HASH(EMPTY_INPUT). Default for writes: blake2b-256. Without it a read looks for each known hash function.'
+};
+
+const fileSourceWriteProperties = {
+  mainBoxId: { type: 'string' },
+  fileHash: { type: 'string', description: 'Hash.value of the id of the file: the digest, in base 16.' },
+  hashFunctionId: hashFunctionIdSchema,
+  sourceEntry: sourceEntrySchema
 };
 
 export const TOOLS = [
@@ -39,13 +47,13 @@ export const TOOLS = [
   // ── Reads ─────────────────────────────────────────────────────────────────
   {
     name: 'fetch_file_sources_by_hash',
-    description: 'All FILE_SOURCE boxes (download sources) for a specific raw file hash.',
-    inputSchema: { type: 'object', properties: { fileHash: { type: 'string' } }, required: ['fileHash'], additionalProperties: false }
+    description: 'All positive opinions of the type file-source (download sources) for a file: its digest and, optionally, its hash function.',
+    inputSchema: { type: 'object', properties: { fileHash: { type: 'string' }, hashFunctionId: hashFunctionIdSchema }, required: ['fileHash'], additionalProperties: false }
   },
   {
-    name: 'fetch_invalid_file_sources',
-    description: 'All INVALID_FILE_SOURCE opinions targeting a specific FILE_SOURCE box id.',
-    inputSchema: { type: 'object', properties: { sourceBoxId: { type: 'string' } }, required: ['sourceBoxId'], additionalProperties: false }
+    name: 'fetch_file_source_disputes',
+    description: 'All negative opinions of the type file-source for a file. A negative opinion with the same content (same opinion id) as a source says that the place does not give the file.',
+    inputSchema: { type: 'object', properties: { fileHash: { type: 'string' }, hashFunctionId: hashFunctionIdSchema }, required: ['fileHash'], additionalProperties: false }
   },
   {
     name: 'fetch_unavailable_sources',
@@ -54,7 +62,7 @@ export const TOOLS = [
   },
   {
     name: 'fetch_profile_opinions',
-    description: 'All PROFILE_OPINION (trust/distrust) boxes targeting a specific profile token id.',
+    description: 'All `source-proof-opinion` (trust/distrust) boxes targeting a specific profile token id.',
     inputSchema: { type: 'object', properties: { profileTokenId: { type: 'string' } }, required: ['profileTokenId'], additionalProperties: false }
   },
   {
@@ -63,8 +71,8 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { profileTokenId: { type: 'string' }, limit: { type: 'number' } }, required: ['profileTokenId'], additionalProperties: false }
   },
   {
-    name: 'fetch_invalid_file_sources_by_profile',
-    description: 'INVALID_FILE_SOURCE opinions created by a specific profile token id.',
+    name: 'fetch_file_source_disputes_by_profile',
+    description: 'Negative opinions of the type file-source created by a specific profile token id.',
     inputSchema: { type: 'object', properties: { profileTokenId: { type: 'string' }, limit: { type: 'number' } }, required: ['profileTokenId'], additionalProperties: false }
   },
   {
@@ -74,13 +82,13 @@ export const TOOLS = [
   },
   {
     name: 'fetch_profile_opinions_by_author',
-    description: 'PROFILE_OPINION boxes created BY a specific author token id (opinions given).',
+    description: '`source-proof-opinion` boxes created BY a specific author token id (opinions given).',
     inputSchema: { type: 'object', properties: { authorTokenId: { type: 'string' } }, required: ['authorTokenId'], additionalProperties: false }
   },
   {
     name: 'search_by_hash',
-    description: 'Full search by file hash: sources plus their invalidations and per-URL unavailabilities.',
-    inputSchema: { type: 'object', properties: { fileHash: { type: 'string' } }, required: ['fileHash'], additionalProperties: false }
+    description: 'Full search by file hash: sources plus their invalidations (negative file-source opinions with the same content) and per-URL unavailabilities.',
+    inputSchema: { type: 'object', properties: { fileHash: { type: 'string' }, hashFunctionId: hashFunctionIdSchema }, required: ['fileHash'], additionalProperties: false }
   },
   {
     name: 'load_profile_data',
@@ -110,7 +118,7 @@ export const TOOLS = [
   },
   {
     name: 'calculate_profile_trust',
-    description: 'Net trust score (trust − distrust reputation) for a profile, from provided PROFILE_OPINION boxes (pure).',
+    description: 'Net trust score (trust − distrust reputation) for a profile, from provided `source-proof-opinion` boxes (pure).',
     inputSchema: {
       type: 'object',
       properties: { profileTokenId: { type: 'string' }, opinions: { type: 'array', items: { type: 'object' } } },
@@ -120,7 +128,7 @@ export const TOOLS = [
   },
   {
     name: 'aggregate_source_score',
-    description: 'Aggregate confirmations/invalidations/unavailabilities + owner trust into a scored FileSourceWithScore (pure).',
+    description: 'Aggregate confirmations/invalidations/unavailabilities + owner trust into a scored FileSourceWithScore (pure). Confirmations have the opinion id of the source; invalidations are negative opinions with that opinion id.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -177,47 +185,63 @@ export const TOOLS = [
   },
   {
     name: 'add_file_source',
-    description: 'Publish a FILE_SOURCE opinion (R5=fileHash, R9=source entry) spending from the author PROFILE box mainBoxId. Signing per SOURCE_SIGNER_MODE.',
+    description: 'Publish a FILE_SOURCE opinion (R5=Hash.type then Hash.value of the file, R9=canonical content) spending from the author PROFILE box mainBoxId. Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
-      properties: { mainBoxId: { type: 'string' }, fileHash: { type: 'string' }, sourceEntry: sourceEntrySchema },
+      properties: fileSourceWriteProperties,
       required: ['mainBoxId', 'fileHash', 'sourceEntry'],
       additionalProperties: false
     }
   },
   {
     name: 'confirm_source',
-    description: 'Confirm a source — same on-chain shape as add_file_source (a confirming FILE_SOURCE opinion). Signing per SOURCE_SIGNER_MODE.',
+    description: 'Confirm a source — same on-chain shape as add_file_source (a confirming FILE_SOURCE opinion with the same content, so the same opinion id). Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
-      properties: { mainBoxId: { type: 'string' }, fileHash: { type: 'string' }, sourceEntry: sourceEntrySchema },
+      properties: fileSourceWriteProperties,
       required: ['mainBoxId', 'fileHash', 'sourceEntry'],
       additionalProperties: false
     }
   },
   {
     name: 'update_file_source',
-    description: 'Update a file source. NOTE: the Node signer surface has no update_opinion; this publishes a NEW FILE_SOURCE opinion with the new content for the same hash. Signing per SOURCE_SIGNER_MODE.',
+    description: 'Update a file source. NOTE: the Node signer surface has no update_opinion; this publishes a NEW FILE_SOURCE opinion with the new content for the same file. Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
-      properties: { mainBoxId: { type: 'string' }, fileHash: { type: 'string' }, sourceEntry: sourceEntrySchema },
+      properties: fileSourceWriteProperties,
       required: ['mainBoxId', 'fileHash', 'sourceEntry'],
       additionalProperties: false
     }
   },
   {
-    name: 'mark_invalid_source',
-    description: 'Mark a FILE_SOURCE box invalid (negative opinion against INVALID_FILE_SOURCE_TYPE_ID, R5=sourceBoxId). Signing per SOURCE_SIGNER_MODE.',
+    name: 'dispute_file_source',
+    description: 'Dispute a file source: a negative FILE_SOURCE opinion with the same file and the same content (link and manifest). It says that the place does not give the file. Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
-      properties: { mainBoxId: { type: 'string' }, sourceBoxId: { type: 'string' } },
-      required: ['mainBoxId', 'sourceBoxId'],
+      properties: fileSourceWriteProperties,
+      required: ['mainBoxId', 'fileHash', 'sourceEntry'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'publish_file_source',
+    description: 'Publish a FILE_SOURCE for a content that the caller has: the id of the file is the digest of the bytes (default hash blake2b-256), and the link is where the caller put them. Signing per SOURCE_SIGNER_MODE.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mainBoxId: { type: 'string' },
+        contentBase64: { type: 'string', description: 'The bytes of the content, in base64.' },
+        link: { type: 'string', description: 'A URI (RFC 3986) where the bytes are.' },
+        manifest: { type: 'boolean', description: 'True if the link gives a manifest of URIs. Default false.' },
+        hashFunctionId: hashFunctionIdSchema
+      },
+      required: ['mainBoxId', 'contentBase64', 'link'],
       additionalProperties: false
     }
   },
   {
     name: 'mark_unavailable_source',
-    description: 'Mark a URL unavailable (negative opinion against UNAVAILABLE_SOURCE_TYPE_ID, R5=sourceUrl). Signing per SOURCE_SIGNER_MODE.',
+    description: 'Mark a URI unavailable (negative opinion of the type unavailable-source, R5=the URI as UTF-8). Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
       properties: { mainBoxId: { type: 'string' }, sourceUrl: { type: 'string' } },
@@ -227,7 +251,7 @@ export const TOOLS = [
   },
   {
     name: 'trust_profile',
-    description: 'Trust or distrust a profile (PROFILE_OPINION, R5=profileTokenId, R8=isTrusted). Signing per SOURCE_SIGNER_MODE.',
+    description: 'Trust or distrust a profile (`source-proof-opinion`, R5=the id of the proof, R8=isTrusted). Signing per SOURCE_SIGNER_MODE.',
     inputSchema: {
       type: 'object',
       properties: { mainBoxId: { type: 'string' }, profileTokenId: { type: 'string' }, isTrusted: { type: 'boolean' } },
@@ -243,25 +267,24 @@ export const HANDLERS = {
     explorerUri: EXPLORER_API,
     signerMode: signerMode(),
     typeIds: {
-      PROFILE_TYPE_ID: core.PROFILE_TYPE_ID,
+      PROOF_DESCRIPTION_TYPE_ID: core.PROOF_DESCRIPTION_TYPE_ID,
       FILE_SOURCE_TYPE_ID: core.FILE_SOURCE_TYPE_ID,
-      INVALID_FILE_SOURCE_TYPE_ID: core.INVALID_FILE_SOURCE_TYPE_ID,
       UNAVAILABLE_SOURCE_TYPE_ID: core.UNAVAILABLE_SOURCE_TYPE_ID,
-      PROFILE_OPINION_TYPE_ID: core.PROFILE_OPINION_TYPE_ID
+      SOURCE_PROOF_OPINION_TYPE_ID: core.SOURCE_PROOF_OPINION_TYPE_ID
     },
-    profileTotalSupply: core.PROFILE_TOTAL_SUPPLY
+    proofTotalSupply: core.PROOF_TOTAL_SUPPLY
   }),
 
   // reads
-  fetch_file_sources_by_hash: async ({ fileHash }) => core.fetchFileSourcesByHash(fileHash),
-  fetch_invalid_file_sources: async ({ sourceBoxId }) => core.fetchInvalidFileSources(sourceBoxId),
+  fetch_file_sources_by_hash: async ({ fileHash, hashFunctionId }) => core.fetchFileSourcesByHash(fileHash, hashFunctionId),
+  fetch_file_source_disputes: async ({ fileHash, hashFunctionId }) => core.fetchFileSourceDisputes(fileHash, hashFunctionId),
   fetch_unavailable_sources: async ({ sourceUrl }) => core.fetchUnavailableSources(sourceUrl),
   fetch_profile_opinions: async ({ profileTokenId }) => core.fetchProfileOpinions(profileTokenId),
   fetch_file_sources_by_profile: async ({ profileTokenId, limit = 50 }) => core.fetchFileSourcesByProfile(profileTokenId, limit),
-  fetch_invalid_file_sources_by_profile: async ({ profileTokenId, limit = 50 }) => core.fetchInvalidFileSourcesByProfile(profileTokenId, limit),
+  fetch_file_source_disputes_by_profile: async ({ profileTokenId, limit = 50 }) => core.fetchFileSourceDisputesByProfile(profileTokenId, limit),
   fetch_unavailable_sources_by_profile: async ({ profileTokenId, limit = 50 }) => core.fetchUnavailableSourcesByProfile(profileTokenId, limit),
   fetch_profile_opinions_by_author: async ({ authorTokenId }) => core.fetchProfileOpinionsByAuthor(authorTokenId),
-  search_by_hash: async ({ fileHash }) => core.searchByHash(fileHash),
+  search_by_hash: async ({ fileHash, hashFunctionId }) => core.searchByHash(fileHash, hashFunctionId),
   load_profile_data: async ({ profileTokenId }) => core.loadProfileData(profileTokenId),
 
   // pure helpers
@@ -293,10 +316,12 @@ export const HANDLERS = {
 
   // writes
   create_profile_box: async ({ content } = {}) => writes.createProfileBox(content ?? { name: 'Anon' }),
-  add_file_source: async ({ mainBoxId, fileHash, sourceEntry }) => writes.addFileSource(mainBoxId, fileHash, sourceEntry),
-  confirm_source: async ({ mainBoxId, fileHash, sourceEntry }) => writes.confirmSource(mainBoxId, fileHash, sourceEntry),
-  update_file_source: async ({ mainBoxId, fileHash, sourceEntry }) => writes.updateFileSource(mainBoxId, fileHash, sourceEntry),
-  mark_invalid_source: async ({ mainBoxId, sourceBoxId }) => writes.markInvalidSource(mainBoxId, sourceBoxId),
+  add_file_source: async ({ mainBoxId, fileHash, hashFunctionId, sourceEntry }) => writes.addFileSource(mainBoxId, fileHash, hashFunctionId, sourceEntry),
+  confirm_source: async ({ mainBoxId, fileHash, hashFunctionId, sourceEntry }) => writes.confirmSource(mainBoxId, fileHash, hashFunctionId, sourceEntry),
+  update_file_source: async ({ mainBoxId, fileHash, hashFunctionId, sourceEntry }) => writes.updateFileSource(mainBoxId, fileHash, hashFunctionId, sourceEntry),
+  dispute_file_source: async ({ mainBoxId, fileHash, hashFunctionId, sourceEntry }) => writes.disputeFileSource(mainBoxId, fileHash, hashFunctionId, sourceEntry),
+  publish_file_source: async ({ mainBoxId, contentBase64, link, manifest, hashFunctionId }) =>
+    writes.publishFileSource(mainBoxId, new Uint8Array(Buffer.from(contentBase64, 'base64')), link, { manifest, hashFunctionId }),
   mark_unavailable_source: async ({ mainBoxId, sourceUrl }) => writes.markUnavailableSource(mainBoxId, sourceUrl),
   trust_profile: async ({ mainBoxId, profileTokenId, isTrusted }) => writes.trustProfile(mainBoxId, profileTokenId, isTrusted)
 };

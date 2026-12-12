@@ -2,7 +2,7 @@
     import { type DownloadSourceGroup, type SourceEntry } from "$lib/ergo/sourceObject";
     import {
         confirmSource,
-        markInvalidSource,
+        disputeFileSource,
         markUnavailableSource,
     } from "$lib/ergo/sourceStore";
     import { Button } from "$lib/components/ui/button/index.js";
@@ -44,18 +44,16 @@
         isVoting = true;
         voteError = null;
         try {
-            // Build a source entry for the URL we're confirming
+            // Confirm the first source of the group: same file, link and manifest flag, so same opinion id
+            const first = group.sources[0];
             const sourceEntry: SourceEntry = {
-                hashFunctionId: "",
-                contentFormat: "",
-                contentHash: "",
-                rawFormat: "",
-                urlLink: group.sourceUrl
+                link: group.sourceUrl,
+                manifest: first.source.manifest
             };
 
             await confirmSource(
                 fileHash,
-                "", // hashFunctionId
+                first.hashFunctionId,
                 sourceEntry,
                 reputationProof,
                 currentSources,
@@ -73,8 +71,8 @@
         isVoting = true;
         voteError = null;
         try {
-            await markInvalidSource(
-                group.sources[0].id,
+            await disputeFileSource(
+                group.sources[0],
                 reputationProof,
                 explorerUri,
             );

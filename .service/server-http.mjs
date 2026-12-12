@@ -87,23 +87,24 @@ function sendJson(res, status, payload) {
 //
 // Reads (GET):
 //   GET  /api/config
-//   GET  /api/sources?hash=HASH
+//   GET  /api/sources?hash=HASH[&hashFunctionId=ID]
 //   GET  /api/sources/by-profile?profileTokenId=ID&limit=N
-//   GET  /api/sources/:boxId/invalidations
+//   GET  /api/disputes?hash=HASH[&hashFunctionId=ID]
 //   GET  /api/unavailable?url=URL
-//   GET  /api/invalidations/by-profile?profileTokenId=ID&limit=N
+//   GET  /api/disputes/by-profile?profileTokenId=ID&limit=N
 //   GET  /api/unavailable/by-profile?profileTokenId=ID&limit=N
 //   GET  /api/profiles/:profileTokenId/opinions
 //   GET  /api/profiles/:authorTokenId/opinions-given
 //   GET  /api/profiles/:profileTokenId          (full loadProfileData)
-//   GET  /api/search?hash=HASH                  (searchByHash)
+//   GET  /api/search?hash=HASH[&hashFunctionId=ID]   (searchByHash)
 //   GET  /api/hash-algorithms
 // Writes (POST, signer per SOURCE_SIGNER_MODE):
 //   POST /api/profile                           {content?}
-//   POST /api/sources                           {mainBoxId, fileHash, sourceEntry}
-//   POST /api/sources/confirm                   {mainBoxId, fileHash, sourceEntry}
-//   POST /api/sources/update                    {mainBoxId, fileHash, sourceEntry}
-//   POST /api/sources/invalidate                {mainBoxId, sourceBoxId}
+//   POST /api/sources                           {mainBoxId, fileHash, hashFunctionId?, sourceEntry}
+//   POST /api/sources/confirm                   {mainBoxId, fileHash, hashFunctionId?, sourceEntry}
+//   POST /api/sources/update                    {mainBoxId, fileHash, hashFunctionId?, sourceEntry}
+//   POST /api/sources/dispute                   {mainBoxId, fileHash, hashFunctionId?, sourceEntry}
+//   POST /api/sources/publish                   {mainBoxId, contentBase64, link, manifest?, hashFunctionId?}
 //   POST /api/unavailable                       {mainBoxId, sourceUrl}
 //   POST /api/profiles/trust                    {mainBoxId, profileTokenId, isTrusted}
 
@@ -115,11 +116,10 @@ async function handleRest(req, res, url, query) {
   if (method === 'GET') {
     if (path === '/api/config') {
       return sendJson(res, 200, { explorerUri: EXPLORER_API, signerMode: signerMode(), typeIds: {
-        PROFILE_TYPE_ID: core.PROFILE_TYPE_ID,
+        PROOF_DESCRIPTION_TYPE_ID: core.PROOF_DESCRIPTION_TYPE_ID,
         FILE_SOURCE_TYPE_ID: core.FILE_SOURCE_TYPE_ID,
-        INVALID_FILE_SOURCE_TYPE_ID: core.INVALID_FILE_SOURCE_TYPE_ID,
         UNAVAILABLE_SOURCE_TYPE_ID: core.UNAVAILABLE_SOURCE_TYPE_ID,
-        PROFILE_OPINION_TYPE_ID: core.PROFILE_OPINION_TYPE_ID
+        SOURCE_PROOF_OPINION_TYPE_ID: core.SOURCE_PROOF_OPINION_TYPE_ID
       } });
     }
     if (path === '/api/hash-algorithms') {
@@ -131,21 +131,24 @@ async function handleRest(req, res, url, query) {
       return sendJson(res, 200, await core.fetchFileSourcesByProfile(profileTokenId, limit ? Number(limit) : 50));
     }
     if (path === '/api/sources') {
-      const { hash } = query;
+      const { hash, hashFunctionId } = query;
       if (!hash) return sendJson(res, 400, { error: 'hash query param is required' });
-      return sendJson(res, 200, await core.fetchFileSourcesByHash(hash));
+      return sendJson(res, 200, await core.fetchFileSourcesByHash(hash, hashFunctionId));
     }
-    let m = path.match(/^\/api\/sources\/([0-9a-fA-F]{64})\/invalidations$/);
-    if (m) return sendJson(res, 200, await core.fetchInvalidFileSources(m[1]));
+    if (path === '/api/disputes') {
+      const { hash, hashFunctionId } = query;
+      if (!hash) return sendJson(res, 400, { error: 'hash query param is required' });
+      return sendJson(res, 200, await core.fetchFileSourceDisputes(hash, hashFunctionId));
+    }
     if (path === '/api/unavailable') {
       const { url: srcUrl } = query;
       if (!srcUrl) return sendJson(res, 400, { error: 'url query param is required' });
       return sendJson(res, 200, await core.fetchUnavailableSources(srcUrl));
     }
-    if (path === '/api/invalidations/by-profile') {
+    if (path === '/api/disputes/by-profile') {
       const { profileTokenId, limit } = query;
       if (!profileTokenId) return sendJson(res, 400, { error: 'profileTokenId is required' });
-      return sendJson(res, 200, await core.fetchInvalidFileSourcesByProfile(profileTokenId, limit ? Number(limit) : 50));
+      return sendJson(res, 200, await core.fetchFileSourceDisputesByProfile(profileTokenId, limit ? Number(limit) : 50));
     }
     if (path === '/api/unavailable/by-profile') {
       const { profileTokenId, limit } = query;
@@ -153,11 +156,11 @@ async function handleRest(req, res, url, query) {
       return sendJson(res, 200, await core.fetchUnavailableSourcesByProfile(profileTokenId, limit ? Number(limit) : 50));
     }
     if (path === '/api/search') {
-      const { hash } = query;
+      const { hash, hashFunctionId } = query;
       if (!hash) return sendJson(res, 400, { error: 'hash query param is required' });
-      return sendJson(res, 200, await core.searchByHash(hash));
+      return sendJson(res, 200, await core.searchByHash(hash, hashFunctionId));
     }
-    m = path.match(/^\/api\/profiles\/([^/]+)\/opinions-given$/);
+    let m = path.match(/^\/api\/profiles\/([^/]+)\/opinions-given$/);
     if (m) return sendJson(res, 200, await core.fetchProfileOpinionsByAuthor(m[1]));
     m = path.match(/^\/api\/profiles\/([^/]+)\/opinions$/);
     if (m) return sendJson(res, 200, await core.fetchProfileOpinions(m[1]));
@@ -176,10 +179,14 @@ async function handleRest(req, res, url, query) {
     }
     try {
       if (path === '/api/profile') return sendJson(res, 200, await writes.createProfileBox(body.content ?? { name: 'Anon' }));
-      if (path === '/api/sources') return sendJson(res, 200, await writes.addFileSource(body.mainBoxId, body.fileHash, body.sourceEntry));
-      if (path === '/api/sources/confirm') return sendJson(res, 200, await writes.confirmSource(body.mainBoxId, body.fileHash, body.sourceEntry));
-      if (path === '/api/sources/update') return sendJson(res, 200, await writes.updateFileSource(body.mainBoxId, body.fileHash, body.sourceEntry));
-      if (path === '/api/sources/invalidate') return sendJson(res, 200, await writes.markInvalidSource(body.mainBoxId, body.sourceBoxId));
+      if (path === '/api/sources') return sendJson(res, 200, await writes.addFileSource(body.mainBoxId, body.fileHash, body.hashFunctionId, body.sourceEntry));
+      if (path === '/api/sources/confirm') return sendJson(res, 200, await writes.confirmSource(body.mainBoxId, body.fileHash, body.hashFunctionId, body.sourceEntry));
+      if (path === '/api/sources/update') return sendJson(res, 200, await writes.updateFileSource(body.mainBoxId, body.fileHash, body.hashFunctionId, body.sourceEntry));
+      if (path === '/api/sources/dispute') return sendJson(res, 200, await writes.disputeFileSource(body.mainBoxId, body.fileHash, body.hashFunctionId, body.sourceEntry));
+      if (path === '/api/sources/publish') {
+        const content = new Uint8Array(Buffer.from(body.contentBase64 || '', 'base64'));
+        return sendJson(res, 200, await writes.publishFileSource(body.mainBoxId, content, body.link, { manifest: body.manifest, hashFunctionId: body.hashFunctionId }));
+      }
       if (path === '/api/unavailable') return sendJson(res, 200, await writes.markUnavailableSource(body.mainBoxId, body.sourceUrl));
       if (path === '/api/profiles/trust') return sendJson(res, 200, await writes.trustProfile(body.mainBoxId, body.profileTokenId, body.isTrusted));
       return sendJson(res, 404, { error: `No POST route: ${path}` });

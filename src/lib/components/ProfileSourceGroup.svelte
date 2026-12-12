@@ -1,7 +1,7 @@
 <script lang="ts">
     import {
         type ProfileSourceGroup,
-        type InvalidFileSource,
+        type FileSourceDispute,
         type UnavailableSource,
         getPrimaryUrl,
     } from "$lib/ergo/sourceObject";
@@ -10,7 +10,7 @@
     import { ExternalLink, ThumbsDown, CloudOff } from "lucide-svelte";
 
     export let group: ProfileSourceGroup;
-    export let invalidFileSources: CachedData<InvalidFileSource[]> = {};
+    export let invalidFileSources: CachedData<FileSourceDispute[]> = {};
     export let unavailableSources: CachedData<UnavailableSource[]> = {};
     export let webExplorerUriTkn: string;
     export let source_explorer_url: string;

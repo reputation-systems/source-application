@@ -10,6 +10,7 @@
     import { AlertTriangle, Download, Upload, Loader2 } from "lucide-svelte";
     import { type ReputationProof } from "$lib/ergo/object";
     import { downloadAndHash } from "$lib/ergo/hashUtils";
+    import { isUri } from "$lib/ergo/fileSourceContent";
 
     import { type Writable } from "svelte/store";
     import {
@@ -50,31 +51,18 @@
     let hashError: string | null = null;
     let urlMismatch = false;
 
-    // Single source entry form fields
-    let entryHashFunctionId = "";
-    let entryContentFormat = "";
-    let entryContentHash = "";
-    let entryRawFormat = "";
+    // Single source entry form fields: the link and the manifest flag
     let entryUrlLink = "";
 
     // Hash function dropdown
     let hashSelectValue = "";
     let customHashFunctionId = "";
 
-    // Content equals raw toggle (Change #2)
-    let contentEqualsRaw = true;
-
-    // Chunked file support (Change #6)
-    let isChunked = false;
-
-    // Format type toggles (Change #7)
-    let contentFormatType: "extension" | "formatId" = "extension";
-    let rawFormatType: "extension" | "formatId" = "extension";
+    // Manifest support: the link gives a text with one URI on each line
+    let manifest = false;
 
     // Hash validation errors (Change #1)
     let fileHashValidationError: string | null = null;
-    let contentHashValidationError: string | null = null;
-    let rawHashValidationError: string | null = null;
 
     $: effectiveHashFunctionId = isHashFixed
         ? normalizeHashAlgorithmId(fixedHashFunctionId?.trim() || HASH_ALGORITHM_IDS.blake2b256)
@@ -91,28 +79,6 @@
         }
     }
 
-    // Validate content hash when it changes
-    $: {
-        if (entryContentHash.trim() && (entryHashFunctionId.trim() || effectiveHashFunctionId)) {
-            contentHashValidationError = validateHash(
-                entryContentHash.trim(),
-                entryHashFunctionId.trim() || effectiveHashFunctionId,
-            );
-        } else {
-            contentHashValidationError = null;
-        }
-    }
-
-    // Validate raw hash when it changes (only when not hidden)
-    $: {
-        if (!contentEqualsRaw && entryRawFormat && entryHashFunctionId) {
-            // Raw hash uses potentially a different algorithm — just validate hex/length generically
-            rawHashValidationError = null; // raw hash has no specific algo constraint in this form
-        } else {
-            rawHashValidationError = null;
-        }
-    }
-
     // Reactive value for the current hash from the optional fixed prop or the store
     $: currentHashValue = fixed_hash_id.trim() || ((hash ? $hash : "") || "");
     $: isHashFixed = currentHashValue !== "" || !!fixedHashFunctionId?.trim();
@@ -126,7 +92,7 @@
     $: hasValidEntry = entryUrlLink.trim() !== "";
 
     // Check if form has validation errors preventing submission
-    $: hasValidationErrors = !!fileHashValidationError || !!contentHashValidationError;
+    $: hasValidationErrors = !!fileHashValidationError || !isUri(entryUrlLink.trim());
 
     // Pre-fill form via URL parameters
     // Reads all supported params on mount (e.g. from external tool links).
@@ -136,11 +102,7 @@
         const pFileHash = params.get("fileHash");
         const pHashFunctionId = params.get("hashFunctionId");
         const pUrlLink = params.get("urlLink");
-        const pContentFormat = params.get("contentFormat");
-        const pContentHash = params.get("contentHash");
-        const pRawFormat = params.get("rawFormat");
-        const pRawHash = params.get("rawHash");
-        const pIsChunked = params.get("isChunked");
+        const pManifest = params.get("manifest");
 
         if (pFileHash) {
             updateHash(pFileHash);
@@ -159,24 +121,10 @@
                 hashSelectValue = "__custom__";
                 customHashFunctionId = pHashFunctionId;
             }
-            // Also set the source entry hash function ID
-            entryHashFunctionId = pHashFunctionId;
         }
 
         if (pUrlLink) entryUrlLink = pUrlLink;
-        if (pContentFormat) entryContentFormat = pContentFormat;
-        if (pContentHash) entryContentHash = pContentHash;
-        if (pIsChunked === "true") isChunked = true;
-
-        // If rawFormat or rawHash differ from content values, uncheck content=raw
-        if (pRawFormat || pRawHash) {
-            const rawDiffers = (pRawFormat && pRawFormat !== pContentFormat) ||
-                               (pRawHash && pRawHash !== pContentHash);
-            if (rawDiffers || pRawFormat || pRawHash) {
-                contentEqualsRaw = false;
-            }
-            if (pRawFormat) entryRawFormat = pRawFormat;
-        }
+        if (pManifest === "true") manifest = true;
     });
 
     function updateHash(val: string) {
@@ -194,7 +142,7 @@
         const url = entryUrlLink.trim();
         if (!url) return;
 
-        const algorithmId = entryHashFunctionId || effectiveHashFunctionId;
+        const algorithmId = effectiveHashFunctionId;
         if (!algorithmId || algorithmId === '__custom__') {
             hashError = "Cannot verify: select a known hash algorithm first";
             return;
@@ -204,9 +152,9 @@
         hashError = null;
         urlMismatch = false;
         try {
-            // downloadAndHash handles both chunked (manifest) and regular URLs
+            // downloadAndHash handles both manifests and regular URLs
             // and uses the correct hash algorithm
-            const hashResult = await downloadAndHash(url, algorithmId, isChunked);
+            const hashResult = await downloadAndHash(url, algorithmId, manifest);
 
             if (isHashFixed && hashResult !== currentHashValue) {
                 urlMismatch = true;
@@ -226,7 +174,7 @@
         const input = event.target as HTMLInputElement;
         if (!input.files || input.files.length === 0) return;
 
-        const algorithmId = entryHashFunctionId || effectiveHashFunctionId;
+        const algorithmId = effectiveHashFunctionId;
         if (!algorithmId || algorithmId === '__custom__') {
             hashError = "Cannot verify: select a known hash algorithm first";
             return;
@@ -262,7 +210,7 @@
 
         // If hash validation is enabled and hash is fixed, validate the URL content before adding
         if (hashValidationEnabled && isHashFixed && entryUrlLink.trim()) {
-            const algorithmId = entryHashFunctionId || effectiveHashFunctionId;
+            const algorithmId = effectiveHashFunctionId;
             if (!algorithmId || algorithmId === '__custom__') {
                 hashError = "Cannot verify: select a known hash algorithm first";
                 return;
@@ -270,8 +218,8 @@
             isCalculatingHash = true;
             hashError = null;
             try {
-                // Use downloadAndHash with correct algorithm + chunked support
-                const hashResult = await downloadAndHash(entryUrlLink.trim(), algorithmId, isChunked);
+                // Use downloadAndHash with correct algorithm + manifest support
+                const hashResult = await downloadAndHash(entryUrlLink.trim(), algorithmId, manifest);
 
                 if (hashResult !== currentHashValue) {
                     urlMismatch = true;
@@ -294,20 +242,10 @@
         isAddingSource = true;
         addError = null;
         try {
-            // Build single SourceEntry from form
-            // When contentEqualsRaw is checked, auto-copy content values to raw
-            const finalRawFormat = contentEqualsRaw ? entryContentFormat.trim() : entryRawFormat.trim();
-            const finalRawHash = contentEqualsRaw ? entryContentHash.trim() : ""; // rawHash not a separate field
-
+            // Build the source entry from the form: the link and the manifest flag
             const entry: SourceEntry = {
-                hashFunctionId: normalizeHashAlgorithmId(
-                    entryHashFunctionId.trim() || effectiveHashFunctionId.trim(),
-                ),
-                contentFormat: entryContentFormat.trim(),
-                contentHash: entryContentHash.trim(),
-                rawFormat: finalRawFormat,
-                urlLink: entryUrlLink.trim(),
-                isChunked: isChunked || undefined,
+                link: entryUrlLink.trim(),
+                manifest,
             };
 
             const tx = await addFileSource(
@@ -323,15 +261,8 @@
             }
             hashSelectValue = "";
             customHashFunctionId = "";
-            entryHashFunctionId = "";
-            entryContentFormat = "";
-            entryContentHash = "";
-            entryRawFormat = "";
             entryUrlLink = "";
-            contentEqualsRaw = true;
-            isChunked = false;
-            contentFormatType = "extension";
-            rawFormatType = "extension";
+            manifest = false;
 
             if (onSourceAdded) {
                 onSourceAdded(tx);
@@ -389,7 +320,7 @@
         {#if !isHashFixed}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <Label for="file-hash">Raw File Hash (R5 Anchor)</Label>
+                    <Label for="file-hash">File Hash (digest of the file)</Label>
                     <Input
                         type="text"
                         id="file-hash"
@@ -403,7 +334,7 @@
                         <p class="text-xs text-red-500 mt-1">{fileHashValidationError}</p>
                     {:else}
                         <p class="text-xs text-muted-foreground mt-1">
-                            The raw file hash digest. Users search by this.
+                            The digest of the bytes of the file. Users search by this.
                         </p>
                     {/if}
                 </div>
@@ -486,28 +417,28 @@
             <Label class="text-base font-semibold">Source Entry</Label>
 
             <div class="border rounded-lg p-4 space-y-3 bg-background/50">
-                <!-- Chunked file toggle (Change #6) -->
+                <!-- Manifest toggle -->
                 <div class="flex items-center gap-2">
                     <input
                         type="checkbox"
-                        id="is-chunked"
-                        bind:checked={isChunked}
+                        id="is-manifest"
+                        bind:checked={manifest}
                         class="rounded border-input"
                         disabled={!hasProfile}
                     />
-                    <Label for="is-chunked" class="text-sm font-normal cursor-pointer">
-                        This is a chunked file (manifest URL)
+                    <Label for="is-manifest" class="text-sm font-normal cursor-pointer">
+                        The link gives a manifest (a text with one URI on each line)
                     </Label>
                 </div>
 
                 <div>
-                    <Label for="url-link">{isChunked ? 'Manifest URL' : 'URL / Download Link'}</Label>
+                    <Label for="url-link">{manifest ? 'Manifest URI' : 'URI / Download Link'}</Label>
                     <div class="flex gap-2">
                         <Textarea
                             id="url-link"
                             bind:value={entryUrlLink}
-                            placeholder={isChunked
-                                ? "https://example.com/manifest (each line is a chunk URL)"
+                            placeholder={manifest
+                                ? "https://example.com/manifest (each line is a URI)"
                                 : "https://example.com/file.zip or ipfs://... or magnet:..."}
                             rows={2}
                             class="font-mono text-sm"
@@ -532,100 +463,18 @@
                             </Button>
                         {/if}
                     </div>
-                    {#if isChunked}
+                    {#if entryUrlLink.trim() && !isUri(entryUrlLink.trim())}
+                        <p class="text-xs text-red-500 mt-1">
+                            The link must be a URI (RFC 3986), for example https://example.com/file.zip
+                        </p>
+                    {/if}
+                    {#if manifest}
                         <p class="text-xs text-muted-foreground mt-1">
-                            Plain text manifest (UTF-8). Each line is a URL to a chunk, in order.
+                            Plain text manifest (UTF-8). The bytes of the file are the bytes of each URI, in the order of the lines.
                         </p>
                     {/if}
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div>
-                        <Label for="entry-hash-fn">Hash Function ID</Label>
-                        <Input
-                            type="text"
-                            id="entry-hash-fn"
-                            bind:value={entryHashFunctionId}
-                            placeholder={`Optional. Defaults to ${effectiveHashFunctionId}`}
-                            class="font-mono text-xs"
-                            disabled={!hasProfile}
-                        />
-                    </div>
-                    <div>
-                        <Label for="content-hash">Content Hash</Label>
-                        <Input
-                            type="text"
-                            id="content-hash"
-                            bind:value={entryContentHash}
-                            placeholder="Hash of content at this URL"
-                            class="font-mono text-xs {contentHashValidationError ? 'border-red-500' : ''}"
-                            disabled={!hasProfile}
-                        />
-                        {#if contentHashValidationError}
-                            <p class="text-xs text-red-500 mt-1">{contentHashValidationError}</p>
-                        {/if}
-                    </div>
-                    <div>
-                        <Label for="content-format">Content Format</Label>
-                        <div class="flex items-center gap-2 mb-1">
-                            <button
-                                class="text-xs px-2 py-0.5 rounded {contentFormatType === 'extension' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}"
-                                on:click={() => contentFormatType = 'extension'}
-                            >Extension</button>
-                            <button
-                                class="text-xs px-2 py-0.5 rounded {contentFormatType === 'formatId' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}"
-                                on:click={() => contentFormatType = 'formatId'}
-                            >Format ID</button>
-                        </div>
-                        <Input
-                            type="text"
-                            id="content-format"
-                            bind:value={entryContentFormat}
-                            placeholder={contentFormatType === 'extension' ? '.tar.gz' : 'box_id_hash...'}
-                            class="font-mono text-xs"
-                            disabled={!hasProfile}
-                        />
-                    </div>
-
-                    <!-- Content equals raw toggle (Change #2) -->
-                    {#if !contentEqualsRaw}
-                        <div>
-                            <Label for="raw-format">Raw Format</Label>
-                            <div class="flex items-center gap-2 mb-1">
-                                <button
-                                    class="text-xs px-2 py-0.5 rounded {rawFormatType === 'extension' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}"
-                                    on:click={() => rawFormatType = 'extension'}
-                                >Extension</button>
-                                <button
-                                    class="text-xs px-2 py-0.5 rounded {rawFormatType === 'formatId' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}"
-                                    on:click={() => rawFormatType = 'formatId'}
-                                >Format ID</button>
-                            </div>
-                            <Input
-                                type="text"
-                                id="raw-format"
-                                bind:value={entryRawFormat}
-                                placeholder={rawFormatType === 'extension' ? '.bin' : 'box_id_hash...'}
-                                class="font-mono text-xs"
-                                disabled={!hasProfile}
-                            />
-                        </div>
-                    {/if}
-                </div>
-
-                <!-- Content equals raw checkbox (Change #2) -->
-                <div class="flex items-center gap-2 pt-1">
-                    <input
-                        type="checkbox"
-                        id="content-equals-raw"
-                        bind:checked={contentEqualsRaw}
-                        class="rounded border-input"
-                        disabled={!hasProfile}
-                    />
-                    <Label for="content-equals-raw" class="text-xs font-normal cursor-pointer text-muted-foreground">
-                        Content is same as raw (no compression) — raw hash & format auto-copied from content
-                    </Label>
-                </div>
             </div>
         </div>
 

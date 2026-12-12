@@ -4,11 +4,11 @@
 // ===== SOURCE FETCH FUNCTIONS =====
 export {
     fetchFileSourcesByHash,
-    fetchInvalidFileSources,
+    fetchFileSourceDisputes,
     fetchUnavailableSources,
     fetchProfileOpinions,
     fetchFileSourcesByProfile,
-    fetchInvalidFileSourcesByProfile,
+    fetchFileSourceDisputesByProfile,
     fetchUnavailableSourcesByProfile,
     fetchProfileOpinionsByAuthor,
     searchByHash,
@@ -19,9 +19,10 @@ export {
 export {
     createProfileBox,
     addFileSource,
+    publishFileSource,
     updateFileSource,
     confirmSource,
-    markInvalidSource,
+    disputeFileSource,
     markUnavailableSource,
     trustProfile
 } from './ergo/sourceStore';
@@ -30,7 +31,7 @@ export {
 export type {
     SourceEntry,
     FileSource,
-    InvalidFileSource,
+    FileSourceDispute,
     UnavailableSource,
     ProfileOpinion,
     TimelineEvent,
@@ -47,10 +48,20 @@ export {
     calculateProfileTrust,
     aggregateSourceScore,
     getPrimaryUrl,
-    getAllUrls,
-    serializeSourceEntry,
-    deserializeSourceEntry
+    getAllUrls
 } from './ergo/sourceObject';
+
+// ===== FILE-SOURCE OBJECT AND CONTENT (RFC 8785) =====
+export type { FileId, FileSourceContent } from './ergo/fileSourceContent';
+export {
+    fileIdToBytes,
+    fileIdFromBytes,
+    encodeFileSourceContent,
+    decodeFileSourceContent,
+    manifestLinks,
+    canonicalize,
+    isUri
+} from './ergo/fileSourceContent';
 
 // ===== COMMON TYPES =====
 export type {
@@ -62,12 +73,11 @@ export type {
 
 // ===== ENVIRONMENT CONSTANTS =====
 export {
-    PROFILE_TYPE_ID,
-    PROFILE_TOTAL_SUPPLY,
+    PROOF_DESCRIPTION_TYPE_ID,
+    PROOF_TOTAL_SUPPLY,
     FILE_SOURCE_TYPE_ID,
-    INVALID_FILE_SOURCE_TYPE_ID,
     UNAVAILABLE_SOURCE_TYPE_ID,
-    PROFILE_OPINION_TYPE_ID,
+    SOURCE_PROOF_OPINION_TYPE_ID,
 } from './ergo/envs';
 
 // ===== OPINION TYPES (descriptors) =====
@@ -75,7 +85,7 @@ export { SOURCE_TYPES, sourceTypes } from './ergo/types';
 
 // ===== CONTENT BY DIGEST =====
 export { createFileSourceContentStore } from './ergo/contentStore';
-export type { FileSourceContentStoreOptions } from './ergo/contentStore';
+export type { ContentStore, FileSourceContentStoreOptions } from './ergo/contentStore';
 
 // ===== SETTINGS STORES =====
 export {
@@ -85,6 +95,7 @@ export {
 // ===== HASH UTILITIES =====
 export {
     HASH_ALGORITHM_IDS,
+    computeHash,
     HASH_OPTIONS,
     SEARCH_HASH_ALGORITHMS,
     normalizeHashAlgorithmId

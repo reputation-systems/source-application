@@ -2,11 +2,11 @@
  * Signer + main-box helpers for the Source Application MCP / `.service`.
  *
  * Source Application writes ARE reputation opinions (a FILE_SOURCE is a positive
- * opinion of the FILE_SOURCE type; an invalidation/unavailability/trust
+ * opinion of the FILE_SOURCE type; a dispute (a negative opinion of the same type), an unavailability and a trust
  * are opinions of their respective types). So publishing reuses the
  * reputation library's headless Node entry exactly like
  * `reputation-system/mcp/lib.mjs`: a Signer is built from the environment and
- * passed to `create_profile_with_signer` / `create_opinion_with_signer`.
+ * passed to `create_proof_with_signer` / `create_opinion_with_signer`.
  */
 import { SeedSigner, UnsignedSigner, convertToRPBox } from 'reputation-system/node';
 import { sourceTypes } from './core.mjs';

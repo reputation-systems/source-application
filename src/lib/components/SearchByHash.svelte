@@ -7,7 +7,7 @@
         getPrimaryUrl,
         type TimelineEvent,
         type FileSource,
-        type InvalidFileSource,
+        type FileSourceDispute,
         type UnavailableSource,
     } from "$lib/ergo/sourceObject";
     import { type CachedData } from "$lib/ergo/sourceObject";
@@ -29,7 +29,7 @@
 
     // Data Props
     export let fileSources: CachedData<FileSource[]> = {};
-    export let invalidFileSources: CachedData<InvalidFileSource[]> = {};
+    export let invalidFileSources: CachedData<FileSourceDispute[]> = {};
     export let unavailableSources: CachedData<UnavailableSource[]> = {};
     export let isLoading: boolean = false;
     export let currentSearchHash: string = "";
@@ -97,15 +97,18 @@
             });
         }
 
-        // Add invalidations
+        // Add invalidations. Sources with one opinion id share them, so each one counts once.
+        const seenDisputes = new Set<string>();
         for (const boxId in invalidFileSources) {
             const invs = invalidFileSources[boxId]?.data || [];
             const targetSource = filteredSources.find((s) => s.id === boxId);
             if (targetSource) {
                 for (const inv of invs) {
+                    if (seenDisputes.has(inv.id)) continue;
+                    seenDisputes.add(inv.id);
                     events.push({
                         timestamp: inv.timestamp,
-                        type: "INVALID_FILE_SOURCE",
+                        type: "FILE_SOURCE_DISPUTE",
                         label: `Source marked as invalid`,
                         color: "#ef4444", // red-500
                         authorTokenId: inv.authorTokenId,
@@ -118,7 +121,7 @@
         // Add unavailabilities
         for (const url in unavailableSources) {
             const unavs = unavailableSources[url]?.data || [];
-            if (filteredSources.some((s) => s.source?.urlLink === url)) {
+            if (filteredSources.some((s) => s.source?.link === url)) {
                 for (const unav of unavs) {
                     events.push({
                         timestamp: unav.timestamp,

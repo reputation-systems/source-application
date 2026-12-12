@@ -1,7 +1,7 @@
 import { writable } from 'svelte/store';
 import { type ReputationProof, type OpinionType } from 'reputation-system';
 import { sourceTypes } from './types';
-import { type FileSource, type InvalidFileSource, type UnavailableSource, type ProfileOpinion, type CachedData } from './sourceObject';
+import { type FileSource, type FileSourceDispute, type UnavailableSource, type ProfileOpinion, type CachedData } from './sourceObject';
 import { network_id } from './envs';
 
 export const address = writable<string | null>(null);
@@ -91,12 +91,12 @@ export function createPersistentStore<T>(key: string, initialValue: T) {
     };
 }
 
-export const fileSources = createPersistentStore<CachedData<FileSource[]>>('source_file_sources', {});
+export const fileSources = createPersistentStore<CachedData<FileSource[]>>('source_file_sources_v2', {});
 export const currentSearchHash = writable<string>("");
-export const invalidFileSources = createPersistentStore<CachedData<InvalidFileSource[]>>('source_invalidations', {});
+export const invalidFileSources = createPersistentStore<CachedData<FileSourceDispute[]>>('source_disputes_v2', {});
 export const unavailableSources = createPersistentStore<CachedData<UnavailableSource[]>>('source_unavailabilities', {});
 export const profileOpinions = createPersistentStore<CachedData<ProfileOpinion[]>>('source_profile_opinions', {});
-export const profileInvalidations = createPersistentStore<CachedData<InvalidFileSource[]>>('source_profile_invalidations', {});
+export const profileInvalidations = createPersistentStore<CachedData<FileSourceDispute[]>>('source_profile_disputes_v2', {});
 export const profileUnavailabilities = createPersistentStore<CachedData<UnavailableSource[]>>('source_profile_unavailabilities', {});
 export const profileOpinionsGiven = createPersistentStore<CachedData<ProfileOpinion[]>>('source_profile_opinions_given', {});
 export const isLoading = writable<boolean>(false);

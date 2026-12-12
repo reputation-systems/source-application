@@ -1,263 +1,299 @@
 import {
     type FileSource,
+    type FileSourceDispute,
     type ProfileOpinion,
     type SearchResult,
     type ProfileData,
-    type InvalidFileSource,
-    type UnavailableSource,
-    deserializeSourceEntry,
-    getPrimaryUrl
+    type UnavailableSource
 } from './sourceObject';
-import { hexToUtf8 } from './utils';
+import { hexToBytes, hexToUtf8, uint8ArrayToHex } from './utils';
 import {
     FILE_SOURCE_TYPE_ID,
-    INVALID_FILE_SOURCE_TYPE_ID,
     UNAVAILABLE_SOURCE_TYPE_ID,
-    PROFILE_OPINION_TYPE_ID
+    SOURCE_PROOF_OPINION_TYPE_ID
 } from './envs';
-import DOMPurify from "dompurify";
 import { type ApiBox } from './object';
-import { getTimestampFromBlockId, searchBoxes, parseR6 } from 'reputation-system';
+import { getTimestampFromBlockId, searchBoxes, parseR6, opinionId } from 'reputation-system';
+import { HASH_ALGORITHMS, normalizeHashAlgorithmId } from './hashUtils';
+import {
+    decodeFileSourceContent,
+    fileIdFromBytes,
+    fileIdToBytes,
+    type FileSourceContent
+} from './fileSourceContent';
 
+/** A box of the type file-source that this application can read. */
+interface FileSourceBox {
+    box: ApiBox;
+    /** R8: a positive opinion is a source, a negative opinion is a dispute of the source with the same content. */
+    positive: boolean;
+    locked: boolean;
+    /** Hash.type of the object, in base 16. */
+    hashFunctionId: string;
+    /** Hash.value of the object, in base 16. */
+    fileHash: string;
+    content: FileSourceContent;
+    /** The id of the opinion: blake2b-256 of the bytes of the content, in base 16. */
+    opinionId: string;
+}
 
 /**
- * A FILE_SOURCE box is not locked, and its R9 holds the source entry (mode inline).
- * R6 is a pair of Booleans: (locked, id). A box of another shape is not a source that this
- * application can read: in mode id, R9 is the digest of the entry, not the entry.
+ * Reads a box of the type file-source. A reader does not use a box when:
+ * - R6 says mode `id`: R9 is then the digest of the content, and this application cannot read the content;
+ * - the object is not Hash.type then Hash.value;
+ * - the content is not exactly the canonical form of the formal, or its member `file` is not the object.
  */
-function isUnlockedInline(box: ApiBox): boolean {
+function readFileSourceBox(box: ApiBox): FileSourceBox | null {
+    if (!box.assets?.length) return null;
     const r6 = parseR6(box.additionalRegisters.R6?.serializedValue);
-    return r6 !== null && r6.locked === false && r6.id === false;
+    if (r6 === null || r6.id) return null;
+
+    const object = hexToBytes(box.additionalRegisters.R5?.renderedValue);
+    const file = object && fileIdFromBytes(object);
+    const contentBytes = hexToBytes(box.additionalRegisters.R9?.renderedValue);
+    if (!object || !file || !contentBytes) return null;
+
+    const content = decodeFileSourceContent(contentBytes);
+    if (!content || content.file !== uint8ArrayToHex(object)) return null;
+
+    return {
+        box,
+        positive: box.additionalRegisters.R8?.renderedValue === 'true',
+        locked: r6.locked,
+        hashFunctionId: file.hashTypeId,
+        fileHash: file.digest,
+        content,
+        opinionId: uint8ArrayToHex(opinionId(contentBytes))
+    };
+}
+
+/** The timestamps of the blocks, one request for each block. */
+function timestampReader(explorerUri: string) {
+    const cache = new Map<string, Promise<number>>();
+    return (blockId: string): Promise<number> => {
+        if (!cache.has(blockId)) cache.set(blockId, getTimestampFromBlockId(explorerUri, blockId));
+        return cache.get(blockId)!;
+    };
 }
 
 /**
- * Parse R9 content from a box into SourceEntry[].
- * Handles both new JSON format and legacy plain URL string.
+ * Reads all the pages of a search. The search of the library types its boxes with a smaller type
+ * than the ApiBox of the Explorer (it has no blockId), so the pages come as `any`.
  */
-function parseR9Content(box: ApiBox): { source: ReturnType<typeof deserializeSourceEntry> } {
-    let rawContent = "[Unreadable Content]";
-    try {
-        const rawValue = box.additionalRegisters.R9?.renderedValue;
-        if (rawValue) {
-            rawContent = hexToUtf8(rawValue) ?? "[Empty Content]";
-            // Sanitize for display safety
-            rawContent = DOMPurify.sanitize(rawContent);
+async function collectBoxes(generator: AsyncGenerator<any[]>): Promise<ApiBox[]> {
+    const boxes: ApiBox[] = [];
+    for await (const batch of generator) {
+        boxes.push(...batch);
+    }
+    return boxes;
+}
+
+async function searchFileSourceBoxes(
+    explorerUri: string,
+    options: { tokenId?: string; objects?: Uint8Array[]; positive?: boolean; limit?: number }
+): Promise<FileSourceBox[]> {
+    const found: FileSourceBox[] = [];
+    // One search for each object: the explorer matches one R5 at a time. No object is one search of all.
+    for (const object of options.objects ?? [undefined]) {
+        const generator = searchBoxes(
+            explorerUri,
+            options.tokenId,
+            FILE_SOURCE_TYPE_ID,
+            object,
+            undefined,
+            options.positive,
+            undefined,
+            undefined,
+            options.limit
+        );
+        for (const box of await collectBoxes(generator)) {
+            const read = readFileSourceBox(box);
+            // The explorer filters by R8 too: this is a second check of the polarity of what it gives
+            if (read && (options.positive === undefined || read.positive === options.positive)) found.push(read);
         }
-    } catch (e) {
-        console.warn(`Error decoding R9 for box ${box.boxId}`, e);
-        rawContent = "";
     }
+    return found;
+}
 
-    return { source: deserializeSourceEntry(rawContent) };
+function toFileSource(b: FileSourceBox, timestamp: number): FileSource {
+    return {
+        id: b.box.boxId,
+        fileHash: b.fileHash,
+        hashFunctionId: b.hashFunctionId,
+        opinionId: b.opinionId,
+        source: { link: b.content.link, manifest: b.content.manifest },
+        ownerTokenId: b.box.assets[0].tokenId,
+        reputationAmount: Number(b.box.assets[0].amount),
+        timestamp,
+        isLocked: b.locked,
+        transactionId: b.box.transactionId
+    };
+}
+
+function toDispute(b: FileSourceBox, timestamp: number): FileSourceDispute {
+    return {
+        id: b.box.boxId,
+        opinionId: b.opinionId,
+        fileHash: b.fileHash,
+        hashFunctionId: b.hashFunctionId,
+        source: { link: b.content.link, manifest: b.content.manifest },
+        authorTokenId: b.box.assets[0].tokenId,
+        reputationAmount: Number(b.box.assets[0].amount),
+        timestamp,
+        transactionId: b.box.transactionId
+    };
 }
 
 /**
- * Fetch all FILE_SOURCE boxes for a specific file hash.
- * Returns all sources where this file can be found.
+ * The objects of the file with a digest: Hash.type then Hash.value. With the id of a hash function,
+ * the one object of that function. Without it, the objects of all the hash functions that the
+ * application knows, for the ones whose Hash.type has the length of the digest.
  */
-export async function fetchFileSourcesByHash(fileHash: string, explorerUri: string): Promise<FileSource[]> {
-    console.log("Fetching file sources for hash:", fileHash);
-    const generator = (searchBoxes as any)(explorerUri, undefined, FILE_SOURCE_TYPE_ID, fileHash, undefined, undefined, undefined, undefined, undefined, undefined);
-    const boxes = await collectBoxes(generator);
-
-    const sources: FileSource[] = [];
-
-    console.log(`Found ${boxes.length} boxes for file hash ${fileHash}`);
-    for (const box of boxes) {
-        if (!box.assets?.length) continue;
-        if (!isUnlockedInline(box)) continue;
-        if (!box.additionalRegisters.R9?.renderedValue) continue;
-
-        const { source: sourceEntry } = parseR9Content(box);
-
-        // Extract hashFunctionId from the source entry
-        const hashFunctionId = sourceEntry.hashFunctionId || '';
-
-        const source: FileSource = {
-            id: box.boxId,
-            fileHash: fileHash,
-            hashFunctionId: hashFunctionId,
-            source: sourceEntry,
-            ownerTokenId: box.assets[0].tokenId,
-            reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-            isLocked: false,
-            transactionId: box.transactionId
-        };
-
-        sources.push(source);
+function objectsOf(fileHash: string, hashFunctionId?: string): Uint8Array[] {
+    if (hashFunctionId) {
+        return [fileIdToBytes({ hashTypeId: normalizeHashAlgorithmId(hashFunctionId), digest: fileHash })];
     }
+    return HASH_ALGORITHMS
+        .filter(({ value }) => value.length === fileHash.trim().length)
+        .map(({ value }) => fileIdToBytes({ hashTypeId: value, digest: fileHash }));
+}
 
+/**
+ * Fetch all the sources (positive opinions of the type file-source) of a file.
+ * The file is the digest and the hash function that made it. Without the hash function, the
+ * result has the sources of the file with each hash function that the application knows.
+ */
+export async function fetchFileSourcesByHash(
+    fileHash: string,
+    explorerUri: string,
+    hashFunctionId?: string
+): Promise<FileSource[]> {
+    const boxes = await searchFileSourceBoxes(explorerUri, {
+        objects: objectsOf(fileHash, hashFunctionId),
+        positive: true
+    });
+    const timestamp = timestampReader(explorerUri);
+    const sources: FileSource[] = [];
+    for (const b of boxes) sources.push(toFileSource(b, await timestamp(b.box.blockId)));
     sources.sort((a, b) => b.timestamp - a.timestamp);
-    console.log(`Returning ${sources.length} valid sources for file hash ${fileHash}`);
     return sources;
 }
 
 /**
- * Fetch all INVALID_FILE_SOURCE boxes for a specific source box.
+ * Fetch all the negative opinions of the type file-source of a file. A negative opinion with the
+ * same content as a source (the same opinion id) says that the place does not give the file.
  */
-export async function fetchInvalidFileSources(sourceBoxId: string, explorerUri: string): Promise<InvalidFileSource[]> {
-    console.log("Fetching invalidations for source:", sourceBoxId);
-    const generator = (searchBoxes as any)(explorerUri, undefined, INVALID_FILE_SOURCE_TYPE_ID, sourceBoxId, undefined, undefined, undefined, undefined, undefined, undefined);
-    const boxes = await collectBoxes(generator);
-
-    const invalidations: InvalidFileSource[] = [];
-
-    for (const box of boxes) {
-        if (!box.assets?.length) continue;
-
-        const invalidation: InvalidFileSource = {
-            id: box.boxId,
-            targetBoxId: sourceBoxId,
-            authorTokenId: box.assets[0].tokenId,
-            reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-            transactionId: box.transactionId
-        };
-
-        invalidations.push(invalidation);
-    }
-
-    return invalidations;
+export async function fetchFileSourceDisputes(
+    fileHash: string,
+    explorerUri: string,
+    hashFunctionId?: string
+): Promise<FileSourceDispute[]> {
+    const boxes = await searchFileSourceBoxes(explorerUri, {
+        objects: objectsOf(fileHash, hashFunctionId),
+        positive: false
+    });
+    const timestamp = timestampReader(explorerUri);
+    const disputes: FileSourceDispute[] = [];
+    for (const b of boxes) disputes.push(toDispute(b, await timestamp(b.box.blockId)));
+    return disputes;
 }
 
 /**
  * Fetch all UNAVAILABLE_SOURCE boxes for a specific URL.
+ * The object is the URI as UTF-8 bytes, and the opinion is always negative.
  */
 export async function fetchUnavailableSources(sourceUrl: string, explorerUri: string): Promise<UnavailableSource[]> {
-    console.log("Fetching unavailabilities for URL:", sourceUrl);
-    const generator = (searchBoxes as any)(explorerUri, undefined, UNAVAILABLE_SOURCE_TYPE_ID, sourceUrl, undefined, undefined, undefined, undefined, undefined, undefined);
+    if (!sourceUrl) return [];
+    const generator = searchBoxes(
+        explorerUri, undefined, UNAVAILABLE_SOURCE_TYPE_ID, new TextEncoder().encode(sourceUrl),
+        undefined, false
+    );
     const boxes = await collectBoxes(generator);
+    const timestamp = timestampReader(explorerUri);
 
     const unavailabilities: UnavailableSource[] = [];
-
     for (const box of boxes) {
         if (!box.assets?.length) continue;
-
-        const unavailability: UnavailableSource = {
+        unavailabilities.push({
             id: box.boxId,
             sourceUrl: sourceUrl,
             authorTokenId: box.assets[0].tokenId,
             reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
+            timestamp: await timestamp(box.blockId),
             transactionId: box.transactionId
-        };
-
-        unavailabilities.push(unavailability);
+        });
     }
 
     return unavailabilities;
 }
 
+const PROOF_ID = /^[0-9a-fA-F]{64}$/;
+
 /**
  * Fetch all PROFILE_OPINION boxes targeting a specific profile.
+ * The type is `source-proof-opinion`: its object is the id of the other proof.
  * Returns all trust/distrust opinions for this profile.
  */
 export async function fetchProfileOpinions(profileTokenId: string, explorerUri: string): Promise<ProfileOpinion[]> {
-    console.log("Fetching profile opinions for:", profileTokenId);
-    const generator = (searchBoxes as any)(explorerUri, undefined, PROFILE_OPINION_TYPE_ID, profileTokenId, undefined, undefined, undefined, undefined, undefined, undefined);
+    if (!PROOF_ID.test(profileTokenId)) return [];
+    const generator = searchBoxes(
+        explorerUri, undefined, SOURCE_PROOF_OPINION_TYPE_ID, { hex: profileTokenId }
+    );
     const boxes = await collectBoxes(generator);
+    const timestamp = timestampReader(explorerUri);
 
     const opinions: ProfileOpinion[] = [];
 
     for (const box of boxes) {
         if (!box.assets?.length) continue;
-        if (parseR6(box.additionalRegisters.R6?.serializedValue)?.locked === false) continue;
 
-        const opinion: ProfileOpinion = {
+        opinions.push({
             id: box.boxId,
-            targetProfileTokenId: profileTokenId,
+            targetProfileTokenId: profileTokenId.toLowerCase(),
             isTrusted: box.additionalRegisters.R8?.renderedValue === 'true',
             authorTokenId: box.assets[0].tokenId,
             reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
+            timestamp: await timestamp(box.blockId),
             transactionId: box.transactionId
-        };
-
-        opinions.push(opinion);
+        });
     }
 
     return opinions;
 }
 
 /**
- * Fetch all FILE_SOURCE boxes for a specific profile token ID.
- * Returns file sources created by this profile.
+ * Fetch all the sources (positive opinions of the type file-source) of a specific profile.
  */
 export async function fetchFileSourcesByProfile(profileTokenId: string, limit: number = 50, explorerUri: string): Promise<FileSource[]> {
-    console.log("Fetching file sources for profile:", profileTokenId);
-    const generator = (searchBoxes as any)(explorerUri, profileTokenId, FILE_SOURCE_TYPE_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
-    const boxes = await collectBoxes(generator);
-
+    const boxes = await searchFileSourceBoxes(explorerUri, { tokenId: profileTokenId, positive: true, limit });
+    const timestamp = timestampReader(explorerUri);
     const sources: FileSource[] = [];
-
-    for (const box of boxes) {
-        if (!box.assets?.length) continue;
-        if (!isUnlockedInline(box)) continue;
-        if (!box.additionalRegisters.R9?.renderedValue) continue;
-
-        let fileHash = "[Unknown]";
-        try {
-            const rawR5 = box.additionalRegisters.R5?.renderedValue;
-            if (rawR5) {
-                fileHash = rawR5;
-            }
-        } catch (e) {
-            console.warn(`Error decoding R5 for box ${box.boxId}`, e);
-        }
-
-        const { source: sourceEntry } = parseR9Content(box);
-        const hashFunctionId = sourceEntry.hashFunctionId || '';
-
-        const source: FileSource = {
-            id: box.boxId,
-            fileHash: fileHash,
-            hashFunctionId: hashFunctionId,
-            source: sourceEntry,
-            ownerTokenId: box.assets[0].tokenId,
-            reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-            isLocked: false,
-            transactionId: box.transactionId
-        };
-
-        sources.push(source);
-    }
-
+    for (const b of boxes) sources.push(toFileSource(b, await timestamp(b.box.blockId)));
     sources.sort((a, b) => b.timestamp - a.timestamp);
     return sources;
 }
 
 /**
- * Fetch all INVALID_FILE_SOURCE boxes created by a specific profile.
+ * Fetch all the negative opinions of the type file-source of a specific profile.
  */
-export async function fetchInvalidFileSourcesByProfile(profileTokenId: string, limit: number = 50, explorerUri: string): Promise<InvalidFileSource[]> {
-    console.log("Fetching invalidations by profile:", profileTokenId);
-    const generator = (searchBoxes as any)(explorerUri, profileTokenId, INVALID_FILE_SOURCE_TYPE_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
-    const boxes = await collectBoxes(generator);
-
-    const invalidations: InvalidFileSource[] = [];
-    for (const box of boxes) {
-        if (!box.assets?.length) continue;
-        invalidations.push({
-            id: box.boxId,
-            targetBoxId: hexToUtf8(box.additionalRegisters.R5?.renderedValue || "") || "",
-            authorTokenId: box.assets[0].tokenId,
-            reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
-            transactionId: box.transactionId
-        });
-    }
-    return invalidations;
+export async function fetchFileSourceDisputesByProfile(profileTokenId: string, limit: number = 50, explorerUri: string): Promise<FileSourceDispute[]> {
+    const boxes = await searchFileSourceBoxes(explorerUri, { tokenId: profileTokenId, positive: false, limit });
+    const timestamp = timestampReader(explorerUri);
+    const disputes: FileSourceDispute[] = [];
+    for (const b of boxes) disputes.push(toDispute(b, await timestamp(b.box.blockId)));
+    return disputes;
 }
 
 /**
  * Fetch all UNAVAILABLE_SOURCE boxes created by a specific profile.
  */
 export async function fetchUnavailableSourcesByProfile(profileTokenId: string, limit: number = 50, explorerUri: string): Promise<UnavailableSource[]> {
-    console.log("Fetching unavailabilities by profile:", profileTokenId);
-    const generator = (searchBoxes as any)(explorerUri, profileTokenId, UNAVAILABLE_SOURCE_TYPE_ID, undefined, undefined, undefined, undefined, undefined, limit, undefined);
+    const generator = searchBoxes(
+        explorerUri, profileTokenId, UNAVAILABLE_SOURCE_TYPE_ID, undefined,
+        undefined, false, undefined, undefined, limit
+    );
     const boxes = await collectBoxes(generator);
+    const timestamp = timestampReader(explorerUri);
 
     const unavailabilities: UnavailableSource[] = [];
     for (const box of boxes) {
@@ -267,7 +303,7 @@ export async function fetchUnavailableSourcesByProfile(profileTokenId: string, l
             sourceUrl: hexToUtf8(box.additionalRegisters.R5?.renderedValue || "") || "",
             authorTokenId: box.assets[0].tokenId,
             reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
+            timestamp: await timestamp(box.blockId),
             transactionId: box.transactionId
         });
     }
@@ -278,20 +314,23 @@ export async function fetchUnavailableSourcesByProfile(profileTokenId: string, l
  * Fetch all PROFILE_OPINION boxes created by a specific profile.
  */
 export async function fetchProfileOpinionsByAuthor(authorTokenId: string, explorerUri: string): Promise<ProfileOpinion[]> {
-    console.log("Fetching profile opinions by author:", authorTokenId);
-    const generator = (searchBoxes as any)(explorerUri, authorTokenId, PROFILE_OPINION_TYPE_ID, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
+    const generator = searchBoxes(explorerUri, authorTokenId, SOURCE_PROOF_OPINION_TYPE_ID);
     const boxes = await collectBoxes(generator);
+    const timestamp = timestampReader(explorerUri);
 
     const opinions: ProfileOpinion[] = [];
     for (const box of boxes) {
         if (!box.assets?.length) continue;
+        const target = box.additionalRegisters.R5?.renderedValue || "";
+        // The object of this type is the id of a proof: 32 bytes.
+        if (!PROOF_ID.test(target)) continue;
         opinions.push({
             id: box.boxId,
-            targetProfileTokenId: hexToUtf8(box.additionalRegisters.R5?.renderedValue || "") || "",
+            targetProfileTokenId: target.toLowerCase(),
             isTrusted: box.additionalRegisters.R8?.renderedValue === 'true',
             authorTokenId: box.assets[0].tokenId,
             reputationAmount: Number(box.assets[0].amount),
-            timestamp: await getTimestampFromBlockId(explorerUri, box.blockId),
+            timestamp: await timestamp(box.blockId),
             transactionId: box.transactionId
         });
     }
@@ -300,19 +339,24 @@ export async function fetchProfileOpinionsByAuthor(authorTokenId: string, explor
 
 /**
  * Load file sources by hash.
+ * The invalidations of a source are the negative opinions of the type file-source that have its opinion id.
  */
-export async function searchByHash(fileHash: string, explorerUri: string): Promise<SearchResult> {
-    const sources = await fetchFileSourcesByHash(fileHash, explorerUri);
-    const invalidations: { [sourceId: string]: InvalidFileSource[] } = {};
+export async function searchByHash(
+    fileHash: string,
+    explorerUri: string,
+    hashFunctionId?: string
+): Promise<SearchResult> {
+    const sources = await fetchFileSourcesByHash(fileHash, explorerUri, hashFunctionId);
+    const disputes = await fetchFileSourceDisputes(fileHash, explorerUri, hashFunctionId);
+    const invalidations: { [sourceId: string]: FileSourceDispute[] } = {};
     const unavailabilities: { [sourceUrl: string]: UnavailableSource[] } = {};
 
     for (const source of sources) {
-        // Fetch invalidations for this box
-        const invs = await fetchInvalidFileSources(source.id, explorerUri);
+        const invs = disputes.filter((d) => d.opinionId === source.opinionId);
         if (invs.length > 0) invalidations[source.id] = invs;
 
         // Fetch unavailabilities for the source URL
-        const url = source.source?.urlLink;
+        const url = source.source?.link;
         if (url && !unavailabilities[url]) {
             const unavs = await fetchUnavailableSources(url, explorerUri);
             if (unavs.length > 0) unavailabilities[url] = unavs;
@@ -327,7 +371,7 @@ export async function searchByHash(fileHash: string, explorerUri: string): Promi
  */
 export async function loadProfileData(profileTokenId: string, explorerUri: string): Promise<ProfileData> {
     const sources = await fetchFileSourcesByProfile(profileTokenId, 50, explorerUri);
-    const invalidations = await fetchInvalidFileSourcesByProfile(profileTokenId, 50, explorerUri);
+    const invalidations = await fetchFileSourceDisputesByProfile(profileTokenId, 50, explorerUri);
     const unavailabilities = await fetchUnavailableSourcesByProfile(profileTokenId, 50, explorerUri);
     const opinions = await fetchProfileOpinions(profileTokenId, explorerUri);
     const opinionsGiven = await fetchProfileOpinionsByAuthor(profileTokenId, explorerUri);
@@ -339,12 +383,4 @@ export async function loadProfileData(profileTokenId: string, explorerUri: strin
         opinions,
         opinionsGiven
     };
-}
-
-async function collectBoxes(generator: AsyncGenerator<ApiBox[]>): Promise<ApiBox[]> {
-    const boxes: ApiBox[] = [];
-    for await (const batch of generator) {
-        boxes.push(...batch);
-    }
-    return boxes;
 }
