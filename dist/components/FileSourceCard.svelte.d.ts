@@ -1,11 +1,11 @@
 import { SvelteComponent } from "svelte";
-import { type FileSource, type InvalidFileSource, type UnavailableSource } from "../ergo/sourceObject";
+import { type FileSource, type FileSourceDispute, type UnavailableSource } from "../ergo/sourceObject";
 import { type ReputationProof } from "../ergo/object";
 declare const __propDef: {
     props: {
         source: FileSource;
         confirmations?: FileSource[];
-        invalidations?: InvalidFileSource[];
+        invalidations?: FileSourceDispute[];
         unavailabilities?: UnavailableSource[];
         profile?: ReputationProof | null;
         explorerUri: string;

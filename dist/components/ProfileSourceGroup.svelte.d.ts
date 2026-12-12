@@ -1,10 +1,10 @@
 import { SvelteComponent } from "svelte";
-import { type ProfileSourceGroup, type InvalidFileSource, type UnavailableSource } from "../ergo/sourceObject";
+import { type ProfileSourceGroup, type FileSourceDispute, type UnavailableSource } from "../ergo/sourceObject";
 import { type CachedData } from "../ergo/sourceObject";
 declare const __propDef: {
     props: {
         group: ProfileSourceGroup;
-        invalidFileSources?: CachedData<InvalidFileSource[]>;
+        invalidFileSources?: CachedData<FileSourceDispute[]>;
         unavailableSources?: CachedData<UnavailableSource[]>;
         webExplorerUriTkn: string;
         source_explorer_url: string;

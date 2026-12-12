@@ -1,5 +1,5 @@
 import { type ReputationProof, type OpinionType } from 'reputation-system';
-import { type FileSource, type InvalidFileSource, type UnavailableSource, type ProfileOpinion, type CachedData } from './sourceObject';
+import { type FileSource, type FileSourceDispute, type UnavailableSource, type ProfileOpinion, type CachedData } from './sourceObject';
 export declare const address: import("svelte/store").Writable<string | null>;
 export declare const network: import("svelte/store").Writable<string | null>;
 export declare const connected: import("svelte/store").Writable<boolean>;
@@ -46,9 +46,9 @@ export declare const fileSources: {
 };
 export declare const currentSearchHash: import("svelte/store").Writable<string>;
 export declare const invalidFileSources: {
-    subscribe: (this: void, run: import("svelte/store").Subscriber<CachedData<InvalidFileSource[]>>, invalidate?: import("svelte/store").Invalidator<CachedData<InvalidFileSource[]>> | undefined) => import("svelte/store").Unsubscriber;
-    set: (value: CachedData<InvalidFileSource[]>) => void;
-    update: (fn: (value: CachedData<InvalidFileSource[]>) => CachedData<InvalidFileSource[]>) => void;
+    subscribe: (this: void, run: import("svelte/store").Subscriber<CachedData<FileSourceDispute[]>>, invalidate?: import("svelte/store").Invalidator<CachedData<FileSourceDispute[]>> | undefined) => import("svelte/store").Unsubscriber;
+    set: (value: CachedData<FileSourceDispute[]>) => void;
+    update: (fn: (value: CachedData<FileSourceDispute[]>) => CachedData<FileSourceDispute[]>) => void;
 };
 export declare const unavailableSources: {
     subscribe: (this: void, run: import("svelte/store").Subscriber<CachedData<UnavailableSource[]>>, invalidate?: import("svelte/store").Invalidator<CachedData<UnavailableSource[]>> | undefined) => import("svelte/store").Unsubscriber;
@@ -61,9 +61,9 @@ export declare const profileOpinions: {
     update: (fn: (value: CachedData<ProfileOpinion[]>) => CachedData<ProfileOpinion[]>) => void;
 };
 export declare const profileInvalidations: {
-    subscribe: (this: void, run: import("svelte/store").Subscriber<CachedData<InvalidFileSource[]>>, invalidate?: import("svelte/store").Invalidator<CachedData<InvalidFileSource[]>> | undefined) => import("svelte/store").Unsubscriber;
-    set: (value: CachedData<InvalidFileSource[]>) => void;
-    update: (fn: (value: CachedData<InvalidFileSource[]>) => CachedData<InvalidFileSource[]>) => void;
+    subscribe: (this: void, run: import("svelte/store").Subscriber<CachedData<FileSourceDispute[]>>, invalidate?: import("svelte/store").Invalidator<CachedData<FileSourceDispute[]>> | undefined) => import("svelte/store").Unsubscriber;
+    set: (value: CachedData<FileSourceDispute[]>) => void;
+    update: (fn: (value: CachedData<FileSourceDispute[]>) => CachedData<FileSourceDispute[]>) => void;
 };
 export declare const profileUnavailabilities: {
     subscribe: (this: void, run: import("svelte/store").Subscriber<CachedData<UnavailableSource[]>>, invalidate?: import("svelte/store").Invalidator<CachedData<UnavailableSource[]>> | undefined) => import("svelte/store").Unsubscriber;

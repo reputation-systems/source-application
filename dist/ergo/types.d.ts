@@ -5,17 +5,18 @@
  * digest of its formal, and it is the R4 of the boxes of the type. The descriptors are in
  * `src/lib/descriptors/`. A type needs no token and no deployment.
  */
-import { type OpinionType } from 'reputation-system';
-/** The reserve box (profile) of a proof: the type `reputation-profile` of the library. */
-export declare const PROFILE_TYPE_ID: string;
-/** A place to get a file (object: the digest of the file). */
+import { PROOF_DESCRIPTION_TYPE_ID, type OpinionType } from 'reputation-system';
+/** The reserve box of a proof: the type `proof-description` of the library. */
+export { PROOF_DESCRIPTION_TYPE_ID };
+/**
+ * A place to get a file (object: Hash.type then Hash.value of the file). A negative opinion with the
+ * same content says that the place does not give the file.
+ */
 export declare const FILE_SOURCE_TYPE_ID: string;
-/** A file-source is not valid (object: the id of the box of the source). */
-export declare const INVALID_FILE_SOURCE_TYPE_ID: string;
-/** A link is not available (object: the link). */
+/** A URI gives no bytes now (object: the URI). */
 export declare const UNAVAILABLE_SOURCE_TYPE_ID: string;
-/** Trust in another profile (object: the id of its proof token). */
-export declare const PROFILE_OPINION_TYPE_ID: string;
+/** Trust in another proof as a publisher of sources (object: the id of the other proof). */
+export declare const SOURCE_PROOF_OPINION_TYPE_ID: string;
 /** The types of the source application, to give to the library. */
 export declare const SOURCE_TYPES: OpinionType[];
 /** The types that the application knows: the ones of the library and its own. */

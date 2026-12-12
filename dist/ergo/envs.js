@@ -8,8 +8,8 @@ export const web_explorer_uri_tx = default_web_tx;
 export const web_explorer_uri_addr = default_web_addr;
 export const web_explorer_uri_tkn = default_web_tkn;
 // The ids of the types are the digests of their formals (see ./types.ts and ../descriptors).
-export { PROFILE_TYPE_ID, FILE_SOURCE_TYPE_ID, INVALID_FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, PROFILE_OPINION_TYPE_ID } from './types';
-export const PROFILE_TOTAL_SUPPLY = 99999999;
+export { PROOF_DESCRIPTION_TYPE_ID, FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, SOURCE_PROOF_OPINION_TYPE_ID } from './types';
+export const PROOF_TOTAL_SUPPLY = 99999999;
 // Template hash of the ErgoTree of the reputation proof contract. It comes from the library, which
 // compiles the script of the protocol descriptor: do not copy it here.
 export { ergo_tree_hash as ERGO_TREE_HASH } from 'reputation-system';

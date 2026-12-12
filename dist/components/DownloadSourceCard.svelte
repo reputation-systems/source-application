@@ -1,7 +1,7 @@
 <script>import {} from "../ergo/sourceObject";
 import {
   confirmSource,
-  markInvalidSource,
+  disputeFileSource,
   markUnavailableSource
 } from "../ergo/sourceStore";
 import { Button } from "./ui/button/index.js";
@@ -42,17 +42,14 @@ async function handleConfirm() {
   isVoting = true;
   voteError = null;
   try {
+    const first = group.sources[0];
     const sourceEntry = {
-      hashFunctionId: "",
-      contentFormat: "",
-      contentHash: "",
-      rawFormat: "",
-      urlLink: group.sourceUrl
+      link: group.sourceUrl,
+      manifest: first.source.manifest
     };
     await confirmSource(
       fileHash,
-      "",
-      // hashFunctionId
+      first.hashFunctionId,
       sourceEntry,
       reputationProof,
       currentSources,
@@ -70,8 +67,8 @@ async function handleInvalid() {
   isVoting = true;
   voteError = null;
   try {
-    await markInvalidSource(
-      group.sources[0].id,
+    await disputeFileSource(
+      group.sources[0],
       reputationProof,
       explorerUri
     );

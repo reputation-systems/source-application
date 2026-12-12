@@ -7,6 +7,7 @@ import { Label } from "./ui/label/index.js";
 import { Textarea } from "./ui/textarea";
 import { AlertTriangle } from "lucide-svelte";
 import { HASH_OPTIONS, normalizeHashAlgorithmId, validateHash } from "../ergo/hashUtils";
+import { isUri } from "../ergo/fileSourceContent";
 export let hasProfile = false;
 export let profile = null;
 export let explorerUri = "";
@@ -31,15 +32,16 @@ async function handleAddSource() {
     return;
   if (fileHashValidationError)
     return;
+  if (!isUri(newSourceUrl.trim())) {
+    addError = "The source must be a URI (RFC 3986), for example https://example.com/file.zip";
+    return;
+  }
   isAddingSource = true;
   addError = null;
   try {
     const entry = {
-      hashFunctionId: normalizeHashAlgorithmId(effectiveAlgorithm),
-      contentFormat: "",
-      contentHash: "",
-      rawFormat: "",
-      urlLink: newSourceUrl.trim()
+      link: newSourceUrl.trim(),
+      manifest: false
     };
     const tx = await addFileSource(
       newFileHash.trim(),
@@ -138,7 +140,7 @@ async function handleAddSource() {
                 disabled={!hasProfile}
             />
             <p class="text-xs text-muted-foreground mt-1">
-                HTTP(S) URL, IPFS CID, Magnet link, or any download source.
+                HTTP(S) URL, ipfs:// URI, magnet: link, or any URI (RFC 3986) that gives the bytes of the file.
             </p>
         </div>
 

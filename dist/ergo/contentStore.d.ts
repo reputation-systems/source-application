@@ -1,23 +1,24 @@
-/**
- * A source of content by digest, made with the FILE_SOURCE boxes of this application.
- *
- * In mode `id`, the R9 of a box of the reputation proof holds the digest of a content, and the content goes in
- * another place. A FILE_SOURCE box gives where to download a file by its digest, so it can be that place:
- *
- *   resolve(digest)  asks for the FILE_SOURCE boxes of the digest, downloads the file from their links, and gives
- *                    the first bytes whose blake2b-256 digest is the one that was asked.
- *   publish(...)     checks that the content is available. It does not make a box. A FILE_SOURCE box spends the
- *                    profile box of the author, so a second transaction made from the same profile box before
- *                    the first one is confirmed would fail. The author first uploads the file and adds its
- *                    FILE_SOURCE (hash function blake2b-256), waits for the confirmation, and then makes the
- *                    opinion in mode id. If the content is not available, `publish` throws.
- */
-import type { ContentStore } from 'reputation-system';
 import type { FileSource } from './sourceObject';
+/** A source of content by digest. It has the same `resolve` and `publish` as the ContentStore of reputation-system. */
+export interface ContentStore {
+    /**
+     * The bytes with a digest, or null if the store does not have them. The digest is in base 16 and
+     * `hashType` is the id of the hash function (HASH(EMPTY_INPUT)), in base 16. The store verifies the
+     * digest of the bytes before it gives them.
+     */
+    getByDigest(hashType: string, digest: string): Promise<Uint8Array | null>;
+    /** The bytes with a blake2b-256 digest, or null. */
+    resolve(digest: string): Promise<Uint8Array | null>;
+    /** Checks that the content is available (see above). */
+    publish(content: Uint8Array, digest: string): Promise<void>;
+}
 export interface FileSourceContentStoreOptions {
     explorerUri: string;
-    /** Gives the FILE_SOURCE boxes of a digest. Default: `fetchFileSourcesByHash`. */
-    findSources?: (digest: string, explorerUri: string) => Promise<FileSource[]>;
+    /**
+     * Gives the sources of a file, the best first. Default: the sources of the file, ordered by the
+     * weight of their opinions less the weight of the negative ones.
+     */
+    findSources?: (hashType: string, digest: string, explorerUri: string) => Promise<FileSource[]>;
     /** Downloads a link. Default: the `fetch` of the platform. */
     fetch?: typeof fetch;
     /** The most bytes that the store downloads for one content. Default: 16 MiB. */

@@ -5,17 +5,14 @@
  * and Verification system built on Ergo blockchain.
  */
 export interface SourceEntry {
-    hashFunctionId: string;
-    contentFormat: string;
-    contentHash: string;
-    rawFormat: string;
-    urlLink: string;
-    isChunked?: boolean;
+    link: string;
+    manifest: boolean;
 }
 export interface FileSource {
     id: string;
     fileHash: string;
     hashFunctionId: string;
+    opinionId: string;
     source: SourceEntry;
     ownerTokenId: string;
     reputationAmount: number;
@@ -23,9 +20,12 @@ export interface FileSource {
     isLocked: boolean;
     transactionId: string;
 }
-export interface InvalidFileSource {
+export interface FileSourceDispute {
     id: string;
-    targetBoxId: string;
+    opinionId: string;
+    fileHash: string;
+    hashFunctionId: string;
+    source: SourceEntry;
     authorTokenId: string;
     reputationAmount: number;
     timestamp: number;
@@ -50,7 +50,7 @@ export interface ProfileOpinion {
 }
 export interface TimelineEvent {
     timestamp: number;
-    type: 'FILE_SOURCE' | 'INVALID_FILE_SOURCE' | 'UNAVAILABLE_SOURCE' | 'PROFILE_OPINION';
+    type: 'FILE_SOURCE' | 'FILE_SOURCE_DISPUTE' | 'UNAVAILABLE_SOURCE' | 'PROFILE_OPINION';
     label: string;
     color: string;
     authorTokenId?: string;
@@ -59,7 +59,7 @@ export interface TimelineEvent {
 export interface SearchResult {
     sources: FileSource[];
     invalidations: {
-        [sourceId: string]: InvalidFileSource[];
+        [sourceId: string]: FileSourceDispute[];
     };
     unavailabilities: {
         [sourceUrl: string]: UnavailableSource[];
@@ -67,7 +67,7 @@ export interface SearchResult {
 }
 export interface ProfileData {
     sources: FileSource[];
-    invalidations: InvalidFileSource[];
+    invalidations: FileSourceDispute[];
     unavailabilities: UnavailableSource[];
     opinions: ProfileOpinion[];
     opinionsGiven: ProfileOpinion[];
@@ -83,7 +83,7 @@ export interface CachedData<T> {
  */
 export interface FileSourceWithScore extends FileSource {
     confirmations: FileSource[];
-    invalidations: InvalidFileSource[];
+    invalidations: FileSourceDispute[];
     unavailabilities: UnavailableSource[];
     confirmationScore: number;
     invalidationScore: number;
@@ -97,7 +97,7 @@ export interface DownloadSourceGroup {
     sourceUrl: string;
     sources: FileSource[];
     owners: string[];
-    invalidations: InvalidFileSource[];
+    invalidations: FileSourceDispute[];
     unavailabilities: UnavailableSource[];
 }
 /**
@@ -122,7 +122,7 @@ export declare function getAllUrls(source: FileSource): string[];
  * A FileSource can contain multiple URLs; it will appear in each group.
  */
 export declare function groupByDownloadSource(sources: FileSource[], invalidationsMap: Record<string, {
-    data: InvalidFileSource[];
+    data: FileSourceDispute[];
 }>, unavailabilitiesMap: Record<string, {
     data: UnavailableSource[];
 }>): DownloadSourceGroup[];
@@ -137,35 +137,4 @@ export declare function calculateProfileTrust(profileTokenId: string, opinions: 
 /**
  * Aggregate opinions into score data for a file source.
  */
-export declare function aggregateSourceScore(source: FileSource, allSources: FileSource[], invalidations: InvalidFileSource[], unavailabilities: UnavailableSource[], profileOpinions?: ProfileOpinion[]): FileSourceWithScore;
-/**
- * Serialize source entries to a JSON string for R9 content.
- * The reputation-system library encodes this as Coll[Byte] (UTF-8 bytes).
- *
- * Format: Coll[Coll[Byte]] — a JSON array containing one tuple (array):
- * [hash_function_id, content_format, content_hash, raw_format, url_link, is_chunked]
- *
- * Serialization format: Coll[Coll[Byte]]
- * The output represents a Coll[Coll[Byte]] structure — an array containing
- * one tuple (inner Coll[Byte]) with the source entry fields:
- *   [[hashFunctionId, contentFormat, contentHash, rawFormat, urlLink, isChunked]]
- *
- * The reputation-system library encodes this JSON string as Coll[Byte] for R9.
- * Since encoding operates on the raw UTF-8 bytes of the JSON string (not on
- * individual tuple elements), mixed types (string + boolean) within the tuple
- * are fine — JSON.parse restores original types on deserialization.
- */
-export declare function serializeSourceEntry(entry: SourceEntry): string;
-/**
- * Deserialize source entries from R9 content string.
- *
- * Supports three formats (tried in order):
- * 1. Coll[Coll[Byte]] tuple format: [[hashFnId, contentFmt, contentHash, rawFmt, urlLink, isChunked]]
- * 2. Legacy JSON object format: [{ hashFunctionId, contentFormat, ... }]
- * 3. Legacy plain URL string
- *
- * Note: tuple[5] (isChunked) is a boolean while other elements are strings.
- * This is fine because the JSON string is what gets encoded as Coll[Byte],
- * and JSON.parse restores the original types.
- */
-export declare function deserializeSourceEntry(content: string): SourceEntry;
+export declare function aggregateSourceScore(source: FileSource, allSources: FileSource[], invalidations: FileSourceDispute[], unavailabilities: UnavailableSource[], profileOpinions?: ProfileOpinion[]): FileSourceWithScore;

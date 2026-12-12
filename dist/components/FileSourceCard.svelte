@@ -3,7 +3,7 @@
 } from "../ergo/sourceObject";
 import {
   confirmSource,
-  markInvalidSource,
+  disputeFileSource,
   markUnavailableSource,
   updateFileSource
 } from "../ergo/sourceStore";
@@ -24,6 +24,7 @@ import {
 } from "lucide-svelte";
 import * as jdenticon from "jdenticon";
 import { downloadAndHash } from "../ergo/hashUtils";
+import { isSafeHref } from "../ergo/fileSourceContent";
 export let source;
 export let confirmations = [];
 export let invalidations = [];
@@ -67,7 +68,7 @@ $:
 $:
   sourceEntry = source.source;
 let isEditingSource = false;
-let editUrlLink = source.source?.urlLink || "";
+let editUrlLink = source.source?.link || "";
 let isUpdatingSource = false;
 let isVerifying = false;
 let verifyResult = null;
@@ -112,7 +113,7 @@ async function handleInvalid() {
   isVoting = true;
   voteError = null;
   try {
-    await markInvalidSource(source.id, profile, explorerUri);
+    await disputeFileSource(source, profile, explorerUri);
     console.log("Source marked as invalid");
   } catch (err) {
     console.error("Error marking invalid:", err);
@@ -144,11 +145,10 @@ async function handleUpdateSource() {
   try {
     const updatedEntry = {
       ...source.source,
-      urlLink: editUrlLink.trim()
+      link: editUrlLink.trim()
     };
     await updateFileSource(
       source.id,
-      source.fileHash,
       updatedEntry,
       profile,
       explorerUri
@@ -163,12 +163,12 @@ async function handleUpdateSource() {
   }
 }
 async function handleVerifyHash() {
-  if (!sourceEntry?.urlLink || !sourceEntry.contentHash) {
+  if (!sourceEntry?.link) {
     verifyResult = "error";
-    verifyMessage = "No URL or content hash to verify against.";
+    verifyMessage = "No URL to verify.";
     return;
   }
-  const algorithmId = source.hashFunctionId || sourceEntry.hashFunctionId;
+  const algorithmId = source.hashFunctionId;
   if (!algorithmId || algorithmId === "__custom__") {
     verifyResult = "error";
     verifyMessage = "Cannot verify: custom hash algorithm";
@@ -180,21 +180,20 @@ async function handleVerifyHash() {
   verifyMessage = null;
   verifyProgress = null;
   try {
-    const isChunked = sourceEntry.isChunked === true;
     const computedHash = await downloadAndHash(
-      sourceEntry.urlLink,
+      sourceEntry.link,
       algorithmId,
-      isChunked,
+      sourceEntry.manifest,
       (current, total) => {
-        verifyProgress = `Downloading chunk ${current + 1}/${total}...`;
+        verifyProgress = `Downloading part ${current + 1}/${total}...`;
       }
     );
-    if (computedHash === sourceEntry.contentHash) {
+    if (computedHash === source.fileHash) {
       verifyResult = "match";
       verifyMessage = "Hash verified \u2014 content matches!";
     } else {
       verifyResult = "mismatch";
-      verifyMessage = `Hash mismatch! Expected: ${sourceEntry.contentHash.slice(0, 16)}... Got: ${computedHash.slice(0, 16)}...`;
+      verifyMessage = `Hash mismatch! Expected: ${source.fileHash.slice(0, 16)}... Got: ${computedHash.slice(0, 16)}...`;
     }
   } catch (err) {
     verifyResult = "error";
@@ -344,7 +343,7 @@ $:
                                 class="h-8 px-3 text-red-500"
                                 on:click={() => {
                                     isEditingSource = false;
-                                    editUrlLink = source.source?.urlLink || '';
+                                    editUrlLink = source.source?.link || '';
                                 }}
                                 disabled={isUpdatingSource}
                             >
@@ -356,53 +355,36 @@ $:
                 {:else if sourceEntry}
                     <div class="flex items-center gap-2">
                         <a
-                            href={sourceEntry.urlLink}
+                            href={isSafeHref(sourceEntry.link) ? sourceEntry.link : undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                             class="text-sm text-blue-400 hover:underline break-all font-mono flex items-center gap-1"
                         >
-                            {sourceEntry.urlLink}
+                            {sourceEntry.link}
                             <ExternalLink class="w-3 h-3 flex-shrink-0" />
                         </a>
                         {#if source.ownerTokenId === userProfileTokenId}
                             <button
                                 on:click={() => (isEditingSource = true)}
                                 class="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-foreground"
-                                title="Edit source entry"
+                                title="Edit the link"
                             >
                                 <Pen class="w-3 h-3" />
                             </button>
                         {/if}
                     </div>
 
-                    <!-- Entry metadata (content hash, format, chunked) -->
-                    {#if sourceEntry.contentHash || sourceEntry.contentFormat || sourceEntry.rawFormat || sourceEntry.isChunked}
+                    <!-- Entry metadata (manifest) -->
+                    {#if sourceEntry.manifest}
                         <div class="mt-1 flex flex-wrap gap-2 text-xs">
-                            {#if sourceEntry.contentHash}
-                                <span class="bg-secondary/50 px-1.5 py-0.5 rounded font-mono" title="Content Hash">
-                                    🔒 {truncateId(sourceEntry.contentHash, 6)}
-                                </span>
-                            {/if}
-                            {#if sourceEntry.contentFormat}
-                                <span class="bg-secondary/50 px-1.5 py-0.5 rounded font-mono" title="Content Format">
-                                    📄 {sourceEntry.contentFormat}
-                                </span>
-                            {/if}
-                            {#if sourceEntry.rawFormat}
-                                <span class="bg-secondary/50 px-1.5 py-0.5 rounded font-mono" title="Raw Format">
-                                    📦 {sourceEntry.rawFormat}
-                                </span>
-                            {/if}
-                            {#if sourceEntry.isChunked}
-                                <span class="bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-mono" title="Chunked manifest">
-                                    🧩 Chunked
-                                </span>
-                            {/if}
+                            <span class="bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-mono" title="The link gives a text with one URI on each line">
+                                🧩 Manifest
+                            </span>
                         </div>
                     {/if}
 
                     <!-- Hash verification button (Change #5) -->
-                    {#if sourceEntry.contentHash && sourceEntry.urlLink}
+                    {#if sourceEntry.link}
                         <div class="mt-2 flex items-center gap-2">
                             <Button
                                 variant="outline"

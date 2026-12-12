@@ -48,14 +48,15 @@ export declare function validateHash(hash: string, algorithmId: string): string 
 export declare function getAlgorithmLabel(algorithmId: string): string;
 /**
  * Download content from a URL and compute its hash.
- * Supports chunked files (manifest-based): if isChunked is true,
- * the URL is treated as a manifest where each line is a chunk URL.
+ * Supports a manifest (the member `manifest` of a file-source): if `manifest` is true, the URL
+ * gives a text with one URI on each line, and the bytes of the file are the bytes of each URI
+ * in the order of the lines.
  *
- * @param url - The URL to fetch (or manifest URL if chunked)
+ * @param url - The URL to fetch (or the URL of the manifest)
  * @param algorithmId - Hash algorithm to use
- * @param isChunked - Whether this is a chunked manifest
- * @param onProgress - Optional progress callback (current, total) for chunked downloads
+ * @param manifest - Whether the URL gives a manifest
+ * @param onProgress - Optional progress callback (current, total) for the parts of a manifest
  * @returns hex hash string
  * @throws if algorithm is custom/unknown, fetch fails, etc.
  */
-export declare function downloadAndHash(url: string, algorithmId: string, isChunked?: boolean, onProgress?: (current: number, total: number) => void): Promise<string>;
+export declare function downloadAndHash(url: string, algorithmId: string, manifest?: boolean, onProgress?: (current: number, total: number) => void): Promise<string>;

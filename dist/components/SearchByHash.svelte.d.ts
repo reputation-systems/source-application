@@ -1,5 +1,5 @@
 import { SvelteComponent } from "svelte";
-import { type FileSource, type InvalidFileSource, type UnavailableSource } from "../ergo/sourceObject";
+import { type FileSource, type FileSourceDispute, type UnavailableSource } from "../ergo/sourceObject";
 import { type CachedData } from "../ergo/sourceObject";
 import { type ReputationProof } from "../ergo/object";
 declare const __propDef: {
@@ -10,7 +10,7 @@ declare const __propDef: {
         webExplorerUriTkn: string;
         source_explorer_url: string;
         fileSources?: CachedData<FileSource[]>;
-        invalidFileSources?: CachedData<InvalidFileSource[]>;
+        invalidFileSources?: CachedData<FileSourceDispute[]>;
         unavailableSources?: CachedData<UnavailableSource[]>;
         isLoading?: boolean;
         currentSearchHash?: string;

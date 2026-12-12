@@ -102,13 +102,12 @@ $:
     for (const inv of invalidations) {
       events.push({
         timestamp: inv.timestamp,
-        type: "INVALID_FILE_SOURCE",
+        type: "FILE_SOURCE_DISPUTE",
         label: `Marked a source as invalid`,
         color: "#ef4444",
         // red-500
         authorTokenId: activeProfileTokenId,
-        data: { sourceUrl: inv.targetBoxId }
-        // targetBoxId is used as label hint
+        data: { sourceUrl: inv.source.link }
       });
     }
     for (const unav of unavailabilities) {

@@ -78,12 +78,12 @@ export function createPersistentStore(key, initialValue) {
         }
     };
 }
-export const fileSources = createPersistentStore('source_file_sources', {});
+export const fileSources = createPersistentStore('source_file_sources_v2', {});
 export const currentSearchHash = writable("");
-export const invalidFileSources = createPersistentStore('source_invalidations', {});
+export const invalidFileSources = createPersistentStore('source_disputes_v2', {});
 export const unavailableSources = createPersistentStore('source_unavailabilities', {});
 export const profileOpinions = createPersistentStore('source_profile_opinions', {});
-export const profileInvalidations = createPersistentStore('source_profile_invalidations', {});
+export const profileInvalidations = createPersistentStore('source_profile_disputes_v2', {});
 export const profileUnavailabilities = createPersistentStore('source_profile_unavailabilities', {});
 export const profileOpinionsGiven = createPersistentStore('source_profile_opinions_given', {});
 export const isLoading = writable(false);

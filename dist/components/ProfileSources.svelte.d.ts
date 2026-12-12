@@ -1,5 +1,5 @@
 import { SvelteComponent } from "svelte";
-import type { FileSource, InvalidFileSource, UnavailableSource, ProfileOpinion } from "../ergo/sourceObject";
+import type { FileSource, FileSourceDispute, UnavailableSource, ProfileOpinion } from "../ergo/sourceObject";
 import type { ReputationProof } from "../ergo/object";
 import type { CachedData } from "../ergo/sourceObject";
 declare const __propDef: {
@@ -12,11 +12,11 @@ declare const __propDef: {
         webExplorerUriTx: string;
         source_explorer_url: string;
         fileSources?: CachedData<FileSource[]>;
-        invalidFileSources?: CachedData<InvalidFileSource[]>;
+        invalidFileSources?: CachedData<FileSourceDispute[]>;
         unavailableSources?: CachedData<UnavailableSource[]>;
         profileOpinions?: CachedData<ProfileOpinion[]>;
         profileOpinionsGiven?: CachedData<ProfileOpinion[]>;
-        profileInvalidations?: CachedData<InvalidFileSource[]>;
+        profileInvalidations?: CachedData<FileSourceDispute[]>;
         profileUnavailabilities?: CachedData<UnavailableSource[]>;
         isLoading?: boolean;
         onLoadProfile: (tokenId: string) => void;
