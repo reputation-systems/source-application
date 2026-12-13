@@ -1,5 +1,5 @@
 import type { FileSource } from './sourceObject';
-/** A source of content by digest. It has the same `resolve` and `publish` as the ContentStore of reputation-system. */
+/** A source of content by digest. It has the same `resolve` and `publish` as the ContentStore of sigma-reputation-system. */
 export interface ContentStore {
     /**
      * The bytes with a digest, or null if the store does not have them. The digest is in base 16 and

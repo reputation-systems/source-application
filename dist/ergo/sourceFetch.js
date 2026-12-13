@@ -1,6 +1,6 @@
 import { hexToBytes, hexToUtf8, uint8ArrayToHex } from './utils';
 import { FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, SOURCE_PROOF_OPINION_TYPE_ID } from './envs';
-import { getTimestampFromBlockId, searchBoxes, parseR6, opinionId } from 'reputation-system';
+import { getTimestampFromBlockId, searchBoxes, parseR6, opinionId } from 'sigma-reputation-system';
 import { HASH_ALGORITHMS, normalizeHashAlgorithmId } from './hashUtils';
 import { decodeFileSourceContent, fileIdFromBytes, fileIdToBytes } from './fileSourceContent';
 /**

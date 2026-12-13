@@ -1,4 +1,4 @@
-import { create_proof, create_opinion, update_opinion, opinionId } from 'reputation-system';
+import { create_proof, create_opinion, update_opinion, opinionId } from 'sigma-reputation-system';
 import { FILE_SOURCE_TYPE_ID, UNAVAILABLE_SOURCE_TYPE_ID, SOURCE_PROOF_OPINION_TYPE_ID, PROOF_TOTAL_SUPPLY, PROOF_DESCRIPTION_TYPE_ID, } from './envs';
 import { HASH_ALGORITHM_IDS, computeHash, normalizeHashAlgorithmId } from './hashUtils';
 import { encodeFileSourceContent, fileIdToBytes } from './fileSourceContent';

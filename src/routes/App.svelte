@@ -30,9 +30,9 @@
 	import { User, Settings, Search, Plus, UserPlus } from "lucide-svelte";
 	import { get, writable } from "svelte/store";
 	import SettingsModal from "$lib/components/SettingsModal.svelte";
-	import { fetchAllUserProofs, convertToRPBox, parseR6 } from "reputation-system";
+	import { fetchAllUserProofs, convertToRPBox, parseR6 } from "sigma-reputation-system";
 	import { sourceTypes } from "$lib/ergo/types";
-	import type { OpinionType, ApiBox } from "reputation-system";
+	import type { OpinionType, ApiBox } from "sigma-reputation-system";
 	import { createProfileBox } from "$lib/ergo/sourceStore";
 	import { searchByHash, loadProfileData } from "$lib/ergo/sourceFetch";
 	import ProfileSources from "$lib/components/ProfileSources.svelte";
@@ -157,7 +157,7 @@
 	/**
 	 * Fallback profile detection that handles the R5 encoding issue.
 	 *
-	 * The reputation-system library compares parseCollByteToHex(R5.renderedValue)
+	 * The sigma-reputation-system library compares parseCollByteToHex(R5.renderedValue)
 	 * with the token ID for `is_self_defined` detection. However, profile boxes
 	 * store R5 as the UTF-8 encoding of the token ID hex string (64 ASCII bytes)
 	 * rather than the raw 32 bytes. This causes `parseCollByteToHex` to return
@@ -170,7 +170,7 @@
 	async function fallbackProfileDetection(
 		explorerUri: string,
 		availableTypes: Map<string, OpinionType>
-	): Promise<import('reputation-system').ReputationProof | null> {
+	): Promise<import('sigma-reputation-system').ReputationProof | null> {
 		try {
 			if (typeof ergo === 'undefined') return null;
 
@@ -286,7 +286,7 @@
 
 			// Build the ReputationProof
 			const r7Val = profileBoxes[0].additionalRegisters.R7;
-			const proof: import('reputation-system').ReputationProof = {
+			const proof: import('sigma-reputation-system').ReputationProof = {
 				token_id: tokenId,
 				types: [],
 				data: {},

@@ -11,7 +11,7 @@ import {
     typeRegistry,
     PROOF_DESCRIPTION_TYPE_ID,
     type OpinionType
-} from 'reputation-system';
+} from 'sigma-reputation-system';
 
 import FILE_SOURCE_DESCRIPTOR from '../descriptors/file-source.descriptor';
 import UNAVAILABLE_SOURCE_DESCRIPTOR from '../descriptors/unavailable-source.descriptor';

@@ -7,8 +7,8 @@ const calls = vi.hoisted(() => ({
     create_proof: [] as any[][],
 }));
 
-vi.mock('reputation-system', async (importOriginal) => {
-    const original = await importOriginal<typeof import('reputation-system')>();
+vi.mock('sigma-reputation-system', async (importOriginal) => {
+    const original = await importOriginal<typeof import('sigma-reputation-system')>();
     return {
         ...original,
         create_opinion: vi.fn(async (...args: any[]) => { calls.create_opinion.push(args); return 'tx-opinion'; }),
@@ -17,7 +17,7 @@ vi.mock('reputation-system', async (importOriginal) => {
     };
 });
 
-import { opinionId, PROOF_DESCRIPTION_TYPE_ID } from 'reputation-system';
+import { opinionId, PROOF_DESCRIPTION_TYPE_ID } from 'sigma-reputation-system';
 import {
     addFileSource,
     confirmSource,

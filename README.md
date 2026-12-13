@@ -23,14 +23,14 @@ The types of the application are descriptors in `src/lib/descriptors/`. Each des
 
 | Type | Descriptor | R5 (object) | R8 | R9 (content) |
 | --- | --- | --- | --- | --- |
-| `proof-description` | library `reputation-system` | the id of the proof token | always `true` | the description of the proof |
+| `proof-description` | library `sigma-reputation-system` | the id of the proof token | always `true` | the description of the proof |
 | `file-source` | `file-source.descriptor` | `Hash.type` then `Hash.value` of the file | positive: a source. Negative: a dispute | canonical JSON: `file`, `link`, `manifest` |
 | `unavailable-source` | `unavailable-source.descriptor` | the link (UTF-8) | always `false` | empty |
 | `source-proof-opinion` | `source-proof-opinion.descriptor` | the id of the proof token of the other proof | trust / distrust | empty |
 
 ## Content by digest
 
-A `file-source` box gives where to download a file by its digest, so it can be the place for the content of a box of another reputation proof in mode `id` (R9 holds the blake2b-256 digest, and the content does not fit in the box). `createFileSourceContentStore({ explorerUri })` gives a `ContentStore` for the `reputation-system` library: `getByDigest(hashType, digest)` and `resolve(digest)` download the file from the links of the `file-source` boxes and use only bytes whose digest is the one asked. `publish` checks that the content is available. To make the content available, the author uploads the file and calls `publishFileSource(content, link, proof, explorerUri)`. The author waits for the confirmation, and then makes the opinion in mode `id`: two transactions that spend the same proof box cannot be in the mempool together.
+A `file-source` box gives where to download a file by its digest, so it can be the place for the content of a box of another reputation proof in mode `id` (R9 holds the blake2b-256 digest, and the content does not fit in the box). `createFileSourceContentStore({ explorerUri })` gives a `ContentStore` for the `sigma-reputation-system` library: `getByDigest(hashType, digest)` and `resolve(digest)` download the file from the links of the `file-source` boxes and use only bytes whose digest is the one asked. `publish` checks that the content is available. To make the content available, the author uploads the file and calls `publishFileSource(content, link, proof, explorerUri)`. The author waits for the confirmation, and then makes the opinion in mode `id`: two transactions that spend the same proof box cannot be in the mempool together.
 
 ---
 

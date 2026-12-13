@@ -4,7 +4,7 @@ import {
     OPINION_TYPE_CLASS_ID,
     REPUTATION_PROOF_ID_CONCEPT_ID,
     formalValue,
-} from 'reputation-system';
+} from 'sigma-reputation-system';
 import {
     SOURCE_TYPES, sourceTypes, PROOF_DESCRIPTION_TYPE_ID, FILE_SOURCE_TYPE_ID,
     UNAVAILABLE_SOURCE_TYPE_ID, SOURCE_PROOF_OPINION_TYPE_ID,

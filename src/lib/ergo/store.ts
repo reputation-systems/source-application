@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { type ReputationProof, type OpinionType } from 'reputation-system';
+import { type ReputationProof, type OpinionType } from 'sigma-reputation-system';
 import { sourceTypes } from './types';
 import { type FileSource, type FileSourceDispute, type UnavailableSource, type ProfileOpinion, type CachedData } from './sourceObject';
 import { network_id } from './envs';

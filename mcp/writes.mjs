@@ -4,7 +4,7 @@
  *
  * The browser store calls the reputation library through the Nautilus `ergo`
  * dApp connector; here every write goes through `create_*_with_signer` from
- * `reputation-system/node` with the env-configured Signer (see lib.mjs). Each
+ * `sigma-reputation-system/node` with the env-configured Signer (see lib.mjs). Each
  * write maps to an opinion of the matching type (R4 = digest of its formal):
  *
  *   createProfileBox        → create_proof (PROOF_DESCRIPTION_TYPE_ID)
@@ -34,7 +34,7 @@
 import {
   create_proof_with_signer,
   create_opinion_with_signer
-} from 'reputation-system/node';
+} from 'sigma-reputation-system/node';
 
 import {
   PROOF_DESCRIPTION_TYPE_ID,

@@ -5,7 +5,7 @@
  * digest of its formal, and it is the R4 of the boxes of the type. The descriptors are in
  * `src/lib/descriptors/`. A type needs no token and no deployment.
  */
-import { PROOF_DESCRIPTION_TYPE_ID, type OpinionType } from 'reputation-system';
+import { PROOF_DESCRIPTION_TYPE_ID, type OpinionType } from 'sigma-reputation-system';
 /** The reserve box of a proof: the type `proof-description` of the library. */
 export { PROOF_DESCRIPTION_TYPE_ID };
 /**

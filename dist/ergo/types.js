@@ -5,7 +5,7 @@
  * digest of its formal, and it is the R4 of the boxes of the type. The descriptors are in
  * `src/lib/descriptors/`. A type needs no token and no deployment.
  */
-import { parseDescriptor, opinionTypeFromDescriptor, typeRegistry, PROOF_DESCRIPTION_TYPE_ID } from 'reputation-system';
+import { parseDescriptor, opinionTypeFromDescriptor, typeRegistry, PROOF_DESCRIPTION_TYPE_ID } from 'sigma-reputation-system';
 import FILE_SOURCE_DESCRIPTOR from '../descriptors/file-source.descriptor';
 import UNAVAILABLE_SOURCE_DESCRIPTOR from '../descriptors/unavailable-source.descriptor';
 import SOURCE_PROOF_OPINION_DESCRIPTOR from '../descriptors/source-proof-opinion.descriptor';

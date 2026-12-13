@@ -73,7 +73,7 @@ describe('FILE_SOURCE content store', () => {
         expect(await small.getByDigest(HASH_ALGORITHM_IDS.blake2b256, digest)).to.equal(null);
     });
 
-    it('has the resolve of the ContentStore of reputation-system: the hash is blake2b-256', async () => {
+    it('has the resolve of the ContentStore of sigma-reputation-system: the hash is blake2b-256', async () => {
         const s = store([source('https://good.example/f')]);
         expect(await s.resolve(digest)).to.deep.equal(bytes);
         expect(await s.resolve(digest.toUpperCase())).to.deep.equal(bytes);

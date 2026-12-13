@@ -13,7 +13,7 @@ import {
     SOURCE_PROOF_OPINION_TYPE_ID
 } from './envs';
 import { type ApiBox } from './object';
-import { getTimestampFromBlockId, searchBoxes, parseR6, opinionId } from 'reputation-system';
+import { getTimestampFromBlockId, searchBoxes, parseR6, opinionId } from 'sigma-reputation-system';
 import { HASH_ALGORITHMS, normalizeHashAlgorithmId } from './hashUtils';
 import {
     decodeFileSourceContent,

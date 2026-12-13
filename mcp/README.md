@@ -22,18 +22,18 @@ re-exports the bundle and defaults `explorerUri`. Change a read in `src/`, rerun
 alike — no second copy to drift.
 
 The published `dist/` is not bare-Node loadable (extensionless relative imports,
-the `reputation-system` Svelte entry, a `dompurify` DOM dep), so the build
+the `sigma-reputation-system` Svelte entry, a `dompurify` DOM dep), so the build
 rewrites those browser-only edges:
 
 | Import | Resolved to | Why |
 |--------|-------------|-----|
-| `reputation-system` | `reputation-system/node` (kept **external**) | the headless entry exporting `searchBoxes` / `getTimestampFromBlockId`; external so reads resolve the SAME installed package that `writes.mjs` uses at runtime (no drift, no tx-builder graph inlined) |
+| `sigma-reputation-system` | `sigma-reputation-system/node` (kept **external**) | the headless entry exporting `searchBoxes` / `getTimestampFromBlockId`; external so reads resolve the SAME installed package that `writes.mjs` uses at runtime (no drift, no tx-builder graph inlined) |
 | `$app/environment` | `_stubs/app-environment.mjs` (`browser = false`) | SvelteKit virtual module, absent in Node |
 | `dompurify` | `_stubs/dompurify.mjs` (passthrough) | only used for display-safety before `JSON.parse`; the MCP/REST consumer is an agent, not a DOM — see the stub comment |
 
 Everything else (our `src`, plus the pure `@scure`/`@noble` helpers actually
 reached) is inlined, so the bundle is self-contained apart from
-`reputation-system/node`.
+`sigma-reputation-system/node`.
 
 ## Layout
 
@@ -45,7 +45,7 @@ reached) is inlined, so the bundle is self-contained apart from
 | `_stubs/` | Node-safe aliases for `$app/environment` and `dompurify`. |
 | `core.mjs` | thin adapter over the bundle: re-exports helpers/constants, defaults `explorerUri`. |
 | `lib.mjs` | `makeSigner()` (seed/unsigned from env), `fetchMainBox()`, `describeResult()`. |
-| `writes.mjs` | write surface via `reputation-system/node`'s `create_*_with_signer` (necessary Node signer glue — `sourceStore.ts` is browser-`ergo`-bound and can't be reused). |
+| `writes.mjs` | write surface via `sigma-reputation-system/node`'s `create_*_with_signer` (necessary Node signer glue — `sourceStore.ts` is browser-`ergo`-bound and can't be reused). |
 | `tools.mjs` | shared MCP tool registry (TOOLS + HANDLERS), also used by `../.service`. |
 | `server.mjs` | stdio bootstrap. |
 

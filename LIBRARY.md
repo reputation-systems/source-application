@@ -416,14 +416,14 @@ import {
 } from 'source-application';
 ```
 
-Each `*_TYPE_ID` is the digest of the formal of an opinion type (the R4 of its boxes). The descriptors are in `src/lib/descriptors/`. `SOURCE_TYPES` and `sourceTypes()` give the types as `OpinionType` objects (`sourceTypes()` also has the types of the `reputation-system` library).
+Each `*_TYPE_ID` is the digest of the formal of an opinion type (the R4 of its boxes). The descriptors are in `src/lib/descriptors/`. `SOURCE_TYPES` and `sourceTypes()` give the types as `OpinionType` objects (`sourceTypes()` also has the types of the `sigma-reputation-system` library).
 
 ## Content by digest
 
 ```typescript
 import { createFileSourceContentStore } from 'source-application';
 
-// A ContentStore for the mode `id` of reputation-system: it finds the content with the `file-source` boxes.
+// A ContentStore for the mode `id` of sigma-reputation-system: it finds the content with the `file-source` boxes.
 const store = createFileSourceContentStore({ explorerUri });
 const content = await store.resolve(digest); // Uint8Array | null (only bytes whose blake2b-256 digest is `digest`)
 const other = await store.getByDigest(hashType, digest); // the same, for the hash function with the id `hashType`

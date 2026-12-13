@@ -1,5 +1,5 @@
-import { create_proof, create_opinion, update_opinion, opinionId } from 'reputation-system';
-import { type RPBox, type ReputationProof } from 'reputation-system';
+import { create_proof, create_opinion, update_opinion, opinionId } from 'sigma-reputation-system';
+import { type RPBox, type ReputationProof } from 'sigma-reputation-system';
 import { type FileSource, type SourceEntry } from './sourceObject';
 import {
     FILE_SOURCE_TYPE_ID,

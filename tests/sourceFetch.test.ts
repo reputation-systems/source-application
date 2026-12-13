@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { blake2b } from '@noble/hashes/blake2b';
-import { r6Hex, opinionId } from 'reputation-system';
+import { r6Hex, opinionId } from 'sigma-reputation-system';
 import {
     fetchFileSourcesByHash,
     fetchFileSourceDisputes,

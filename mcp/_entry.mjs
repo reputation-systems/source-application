@@ -4,8 +4,8 @@
  * This file re-exports the library's OWN TypeScript logic straight from
  * `src/lib/ergo/*`. `mcp/build.mjs` runs esbuild over this entry to emit a single
  * Node-loadable ESM module (`mcp/_generated/lib.bundle.mjs`) with the browser-only
- * bits aliased away (`$app/environment`, `dompurify`) and `reputation-system`
- * redirected to its Node entry (`reputation-system/node`, kept external).
+ * bits aliased away (`$app/environment`, `dompurify`) and `sigma-reputation-system`
+ * redirected to its Node entry (`sigma-reputation-system/node`, kept external).
  *
  * The point: the read business logic lives ONCE, in `src/`. Nothing here is a
  * re-implementation — every symbol below is the real `src` function/constant.

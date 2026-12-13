@@ -1,4 +1,4 @@
-import { type ReputationProof, type OpinionType } from 'reputation-system';
+import { type ReputationProof, type OpinionType } from 'sigma-reputation-system';
 import { type FileSource, type FileSourceDispute, type UnavailableSource, type ProfileOpinion, type CachedData } from './sourceObject';
 export declare const address: import("svelte/store").Writable<string | null>;
 export declare const network: import("svelte/store").Writable<string | null>;

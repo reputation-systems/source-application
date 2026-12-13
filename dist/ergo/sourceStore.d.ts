@@ -1,5 +1,5 @@
-import { create_opinion } from 'reputation-system';
-import { type ReputationProof } from 'reputation-system';
+import { create_opinion } from 'sigma-reputation-system';
+import { type ReputationProof } from 'sigma-reputation-system';
 import { type FileSource, type SourceEntry } from './sourceObject';
 /** The signer of the transaction. Default: the wallet of the browser (Nautilus). */
 type Signer = Parameters<typeof create_opinion>[8];

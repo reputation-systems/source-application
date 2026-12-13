@@ -23,4 +23,4 @@ export const PROOF_TOTAL_SUPPLY = 99999999;
 
 // Template hash of the ErgoTree of the reputation proof contract. It comes from the library, which
 // compiles the script of the protocol descriptor: do not copy it here.
-export { ergo_tree_hash as ERGO_TREE_HASH } from 'reputation-system';
+export { ergo_tree_hash as ERGO_TREE_HASH } from 'sigma-reputation-system';

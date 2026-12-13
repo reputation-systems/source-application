@@ -9,7 +9,7 @@
  *                                  the first bytes whose digest (made with the hash function of `hashType`) is
  *                                  the one that was asked. It never gives bytes with another digest.
  *   resolve(digest)                getByDigest with blake2b-256, the hash of the protocol (the ContentStore of
- *                                  reputation-system).
+ *                                  sigma-reputation-system).
  *   publish(content, digest)       checks that the content is available. It does not make a box: a source needs
  *                                  a link, and the link comes from who publishes the bytes. Use `publishFileSource`
  *                                  (see ./sourceStore.ts) to publish the source, and then the opinion in mode id.

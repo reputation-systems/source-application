@@ -5,10 +5,10 @@
  * opinion of the FILE_SOURCE type; a dispute (a negative opinion of the same type), an unavailability and a trust
  * are opinions of their respective types). So publishing reuses the
  * reputation library's headless Node entry exactly like
- * `reputation-system/mcp/lib.mjs`: a Signer is built from the environment and
+ * `sigma-reputation-system/mcp/lib.mjs`: a Signer is built from the environment and
  * passed to `create_proof_with_signer` / `create_opinion_with_signer`.
  */
-import { SeedSigner, UnsignedSigner, convertToRPBox } from 'reputation-system/node';
+import { SeedSigner, UnsignedSigner, convertToRPBox } from 'sigma-reputation-system/node';
 import { sourceTypes } from './core.mjs';
 
 export const EXPLORER_API = process.env.SOURCE_EXPLORER_API || 'https://api.ergoplatform.com';

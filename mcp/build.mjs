@@ -8,13 +8,13 @@
  * Run: `npm run build:mcp`  (or `node mcp/build.mjs`).
  *
  * Why a build step instead of a hand-port: the published `dist/` is not bare-Node
- * loadable (extensionless relative imports, the `reputation-system` Svelte entry,
+ * loadable (extensionless relative imports, the `sigma-reputation-system` Svelte entry,
  * a `dompurify` DOM dep). esbuild compiles the TS, inlines our pure deps, and
  * rewrites the browser-only edges so the SAME `src` logic runs headless — no
  * second copy of the read logic to drift.
  *
  * Aliases / externals:
- *   - `reputation-system`     → `reputation-system/node` (the headless entry that
+ *   - `sigma-reputation-system`     → `sigma-reputation-system/node` (the headless entry that
  *                               exports searchBoxes / getTimestampFromBlockId), kept
  *                               EXTERNAL so reads resolve the SAME installed package
  *                               that writes.mjs uses at runtime (no drift, no giant
@@ -23,7 +23,7 @@
  *   - `dompurify`             → _stubs/dompurify.mjs (passthrough; data is read-only
  *                               and only JSON.parsed, never rendered — see the stub).
  *   Everything else (our src, @fleet-sdk/core, @scure/base, @noble/hashes) is
- *   inlined, so the bundle is self-contained apart from `reputation-system/node`.
+ *   inlined, so the bundle is self-contained apart from `sigma-reputation-system/node`.
  */
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
@@ -32,18 +32,18 @@ import { dirname, resolve } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 const r = (p) => resolve(here, p);
 
-// Redirect the bare `reputation-system` import to its Node entry AND mark it
-// external, so the emitted bundle keeps `import ... from "reputation-system/node"`
+// Redirect the bare `sigma-reputation-system` import to its Node entry AND mark it
+// external, so the emitted bundle keeps `import ... from "sigma-reputation-system/node"`
 // and Node resolves it from node_modules at runtime (same package as writes.mjs).
 const reputationNodeExternal = {
-  name: 'reputation-system-node-external',
+  name: 'sigma-reputation-system-node-external',
   setup(b) {
-    b.onResolve({ filter: /^reputation-system$/ }, () => ({
-      path: 'reputation-system/node',
+    b.onResolve({ filter: /^sigma-reputation-system$/ }, () => ({
+      path: 'sigma-reputation-system/node',
       external: true
     }));
-    b.onResolve({ filter: /^reputation-system\/node$/ }, () => ({
-      path: 'reputation-system/node',
+    b.onResolve({ filter: /^sigma-reputation-system\/node$/ }, () => ({
+      path: 'sigma-reputation-system/node',
       external: true
     }));
   }

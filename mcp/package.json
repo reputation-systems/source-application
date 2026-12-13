@@ -16,7 +16,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@noble/hashes": "^1.4.0",
-    "reputation-system": "github:reputation-systems/reputation-system"
+    "sigma-reputation-system": "github:reputation-systems/sigma-reputation-system"
   },
   "devDependencies": {
     "esbuild": "^0.18.20"
