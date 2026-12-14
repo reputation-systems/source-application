@@ -24,7 +24,7 @@ const INLINE = { content_mode: 'inline' } as const;
  */
 function getMainProfileBox(proof: ReputationProof | null): RPBox | null {
     if (!proof) return null;
-    return proof.current_boxes.find((b: RPBox) => b.object_pointer === proof.token_id) || null;
+    return proof.current_boxes.find((b: RPBox) => b.object_pointer === proof.token_id && b.object_mode !== "digest") || null;
 }
 
 /** The content of a file-source as the text that the library writes in R9 (the canonical JSON is ASCII). */

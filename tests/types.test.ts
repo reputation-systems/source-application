@@ -27,7 +27,7 @@ describe('types of the source application', () => {
     it('has the ids of the plan (the digests of the formals of the descriptors)', () => {
         expect(FILE_SOURCE_TYPE_ID).to.equal('c196dcdfc1453774501fa332e505e9cbbf1613e39aba9335ebf5991bb9458f2c');
         expect(UNAVAILABLE_SOURCE_TYPE_ID).to.equal('4aa481344c775b641b2434486364408e5b90fb1ee2aef8751c3cf344a18ca2ad');
-        expect(SOURCE_PROOF_OPINION_TYPE_ID).to.equal('02bbfcccee87a7cff1531cbf4af00590a779648bd07c2720cb3aa2030d25a9ef');
+        expect(SOURCE_PROOF_OPINION_TYPE_ID).to.equal('7158da0649cb075279d21979315d06c7655c2f3b975fbeb5924e3c06454fa6ac');
     });
 
     it('has no type for an invalid file source: a negative file-source takes its place', () => {

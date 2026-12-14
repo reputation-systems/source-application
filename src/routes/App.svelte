@@ -234,7 +234,7 @@
 				if (!box.additionalRegisters?.R5?.renderedValue) return false;
 				if (!box.additionalRegisters?.R6) return false;
 
-				// R6 is the pair (locked, id): the reserve box must be unlocked
+				// R6 is (locked, (object_digest, content_digest)): the reserve box must be unlocked
 				if (parseR6(box.additionalRegisters.R6.serializedValue)?.locked !== false) return false;
 
 				const tokenId = box.assets[0].tokenId;

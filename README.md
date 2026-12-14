@@ -14,7 +14,7 @@ Every object is an Ergo box that follows the common reputation-proof contract.
 
 * **Token(0)**: `(repTokenId, amount)` — The reputation token protecting this contract.
 * **R4**: `Coll[Byte]` -> the digest of the formal of the opinion type (identifies the object type; see *Types* below).
-* **R6**: `(Boolean, Boolean)` -> `(locked, id)`. `locked` is always `false` in this app. `id` is the mode of R9: `false` if R9 holds the content (the source entry), `true` if it holds the digest of the content. This application publishes in mode inline (`false`), and it does not read a FILE_SOURCE in mode `id`.
+* **R6**: `(Boolean, (Boolean, Boolean))` -> `(locked, (object_digest, content_digest))`. `locked` is always `false` in this app, and `object_digest` is always `false` (R5 is the object). `content_digest` is the mode of R9: `false` if R9 holds the content (the source entry), `true` if it holds the digest of the content. This application publishes in mode inline (`false`), and it does not read a FILE_SOURCE in mode `id`.
 * **R7**: `Coll[Byte]` -> `propositionBytes` (Owner).
 
 ## Types
@@ -40,7 +40,7 @@ A `file-source` opinion says that a place gives a file.
 
 * **R4**: the type `file-source`
 * **R5**: `Hash.type` then `Hash.value` of the file (celaut.proto). **This is the anchor.** Users search by the digest.
-* **R6**: `(false, false)` (Unlocked, mode inline). If the link dies, the owner spends this box and outputs a new one with the *same* R5 but another R9 (the new link).
+* **R6**: `(false, (false, false))` (Unlocked, mode inline). If the link dies, the owner spends this box and outputs a new one with the *same* R5 but another R9 (the new link).
 * **R8**: `true`: the place gives the file (a source). `false`: the place does not give the file (a dispute).
 * **R9**: the content, a JSON object in the canonical form of RFC 8785, with these members:
   * `file` — the object (R5) in base 16
@@ -55,7 +55,7 @@ An opinion about a source is a `file-source` box with the same object and the sa
 
 * **Confirm** (`confirmSource`): R8 is `true`. The weight of the source increases.
 * **Dispute** (`disputeFileSource`): R8 is `false`. It says that the place does not give the file.
-* **R6**: `(false, false)` (Unlocked). The author can change their mind: if a file stops working, they can spend their box and output a new one with R8 `false`.
+* **R6**: `(false, (false, false))` (Unlocked). The author can change their mind: if a file stops working, they can spend their box and output a new one with R8 `false`.
 
 > **Important Logic: The "Bait and Switch" Protection**
 > The opinion id comes from the content, so opinions are **immutable regarding the target**.
@@ -71,7 +71,7 @@ Since links update frequently and lose their attached opinions, we need a persis
 * **R4**: the type `source-proof-opinion`
 * **R5**: the id of the proof token of the proof being trusted (32 bytes).
 * **R8**: `Boolean` (Trust/Distrust).
-* **R6**: `(false, false)` (Unlocked).
+* **R6**: `(false, (false, false))` (Unlocked).
 * **R9**: empty.
 
 > **UI Behavior:** When a trusted user (User A) posts a new `file-source` (or updates an old one), the UI can display: *"Source provided by User A (Trusted by You/Community)"*, even if that specific new source has 0 direct opinions yet.

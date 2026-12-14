@@ -12,7 +12,7 @@ const INLINE = { content_mode: 'inline' };
 function getMainProfileBox(proof) {
     if (!proof)
         return null;
-    return proof.current_boxes.find((b) => b.object_pointer === proof.token_id) || null;
+    return proof.current_boxes.find((b) => b.object_pointer === proof.token_id && b.object_mode !== "digest") || null;
 }
 /** The content of a file-source as the text that the library writes in R9 (the canonical JSON is ASCII). */
 function fileSourceContentText(file, entry) {

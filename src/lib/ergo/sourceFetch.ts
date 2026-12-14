@@ -40,13 +40,14 @@ interface FileSourceBox {
 /**
  * Reads a box of the type file-source. A reader does not use a box when:
  * - R6 says mode `id`: R9 is then the digest of the content, and this application cannot read the content;
+ * - R6 says mode `digest`: R5 is then the digest of the object, and the object is not the id of a file;
  * - the object is not Hash.type then Hash.value;
  * - the content is not exactly the canonical form of the formal, or its member `file` is not the object.
  */
 function readFileSourceBox(box: ApiBox): FileSourceBox | null {
     if (!box.assets?.length) return null;
     const r6 = parseR6(box.additionalRegisters.R6?.serializedValue);
-    if (r6 === null || r6.id) return null;
+    if (r6 === null || r6.content_digest || r6.object_digest) return null;
 
     const object = hexToBytes(box.additionalRegisters.R5?.renderedValue);
     const file = object && fileIdFromBytes(object);
